@@ -14,6 +14,7 @@ export default function Navbar() {
         <div className="nav-links">
           <NavLink to="/form-check">Form check</NavLink>
           <NavLink to="/workouts">Workout log</NavLink>
+          <NavLink to="/daily-meal">Daily meal</NavLink>
           <NavLink to="/progress">Progress</NavLink>
           <NavLink to="/recommendations">Tips</NavLink>
         </div>
