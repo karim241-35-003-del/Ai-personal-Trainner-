@@ -18,6 +18,7 @@ export default function Navbar() {
             <NavLink to="/dashboard">Dashboard</NavLink>
             <NavLink to="/profile">Profile</NavLink>
             <NavLink to="/exercises">Exercises</NavLink>
+            <NavLink to="/diet-plan">Diet Plan</NavLink>
             <button className="link-btn" onClick={onLogout}>Logout ({user.name})</button>
           </>
         ) : (
