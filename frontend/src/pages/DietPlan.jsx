@@ -95,7 +95,8 @@ export default function DietPlan() {
     return generatePersonalizedDiet(
       plan.daily_calorie_target,
       { min: plan.protein_min_g, max: plan.protein_max_g },
-      goalKey
+      goalKey,
+      { activity: profile.activity, location: profile.location }
     );
   }, [isProfileComplete, profile, plan]);
 
@@ -428,7 +429,14 @@ export default function DietPlan() {
       )}
 
       <footer className="diet-footer-note">
-        Nutrition values sourced from USDA FoodData Central.
+        <div style={{ fontWeight: 700, color: "#1f3864", marginBottom: 4 }}>
+          References &amp; Scientific Standards
+        </div>
+        <div>
+          <strong>USDA FoodData Central</strong> (verified food macro values) ·{" "}
+          <strong>Mifflin-St Jeor Equation</strong> (<em>Am J Clin Nutr, 1990</em> — calorie calculation) ·{" "}
+          <strong>International Society of Sports Nutrition (ISSN) Position Stand</strong> (protein range guidelines)
+        </div>
       </footer>
     </div>
   );
