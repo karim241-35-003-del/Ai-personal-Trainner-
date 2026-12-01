@@ -55,15 +55,27 @@ export default function DietPlan() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const loadTargets = async () => {
+    const [p, n] = await Promise.all([api.getProfile(), api.getNutritionPlan()]);
+    setProfile(p);
+    setPlan(n);
+    return { p, n };
+  };
+
   useEffect(() => {
-    Promise.all([api.getProfile(), api.getNutritionPlan()])
-      .then(([p, n]) => {
-        setProfile(p);
-        setPlan(n);
-      })
+    loadTargets()
       .catch((err) => setError(err.message || "Failed to load nutrition profile."))
       .finally(() => setLoading(false));
   }, []);
+
+  const handleGenerateDietPlan = async () => {
+    try {
+      await loadTargets();
+    } catch {
+      // Keep current targets if refresh transiently fails
+    }
+    setShowDietPlan(true);
+  };
 
   const filteredFoods = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -183,7 +195,7 @@ export default function DietPlan() {
               <button
                 type="button"
                 className="diet-cta-primary"
-                onClick={() => setShowDietPlan(true)}
+                onClick={handleGenerateDietPlan}
               >
                 <span>✨</span> Generate My Diet Plan
               </button>
