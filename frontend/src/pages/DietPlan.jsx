@@ -17,6 +17,12 @@ const GOAL_SHORT_LABEL = {
   gain: "Weight Gain",
 };
 
+const MEAL_SUPPLEMENT_NOTES = {
+  "meal-3": "Optional: 1 Cod Liver Oil tablet with lunch",
+  "meal-4": "Optional: 1 serving Pre-Workout supplement",
+  "meal-6": "Optional: 1 Zinc (20mg) tablet after dinner",
+};
+
 function FoodImage({ src, alt, emoji, bg, className }) {
   const fallbackSrc = useMemo(
     () => createFoodFallbackSvg(emoji, bg, alt),
@@ -385,6 +391,13 @@ export default function DietPlan() {
                       </div>
                     </div>
                   ))}
+                  {(meal.supplementNote || MEAL_SUPPLEMENT_NOTES[meal.id]) && (
+                    <div className="meal-item-row" style={{ paddingTop: 8, paddingBottom: 4 }}>
+                      <span className="meal-item-note">
+                        {meal.supplementNote || MEAL_SUPPLEMENT_NOTES[meal.id]}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
