@@ -1,33 +1,39 @@
-import { NavLink, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext.jsx";
+import { NavLink } from "react-router-dom";
 
-export default function Navbar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const onLogout = () => { logout(); navigate("/login"); };
-
+export default function Navbar({ showToggle = false, isOpen = true, onToggle }) {
   return (
-    <nav className="nav">
-      <NavLink to="/" className="brand" style={{ color: "#ffffff", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-        <span>💪 AI Powered Personal Trainer</span>
-      </NavLink>
-      <div className="nav-links">
-        <NavLink to="/" end>Muscle Map</NavLink>
-        {user ? (
-          <>
-            <NavLink to="/dashboard">Dashboard</NavLink>
-            <NavLink to="/profile">Profile</NavLink>
-            <NavLink to="/exercises">Exercises</NavLink>
-            <NavLink to="/diet-plan">Diet Plan</NavLink>
-            <button className="link-btn" onClick={onLogout}>Logout ({user.name})</button>
-          </>
-        ) : (
-          <>
-            <NavLink to="/login">Login</NavLink>
-            <NavLink to="/register">Register</NavLink>
-          </>
+    <header className="top-header">
+      <div className="top-header-left">
+        {showToggle && (
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={onToggle}
+            aria-label={isOpen ? "Toggle navigation sidebar" : "Open navigation sidebar"}
+            aria-expanded={isOpen}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
         )}
+        <NavLink to="/" className="top-header-brand">
+          <span>💪</span>
+          <span>AI Powered Personal Trainer</span>
+        </NavLink>
       </div>
-    </nav>
+    </header>
   );
 }
