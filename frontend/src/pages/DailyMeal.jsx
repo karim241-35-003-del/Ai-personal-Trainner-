@@ -24,7 +24,7 @@ function formatDateDisplay(dateStr) {
   return isToday ? `${formatted} (Today)` : formatted;
 }
 
-const STORAGE_KEY_PREFIX = "ai_trainer_daily_meals_";
+const STORAGE_KEY_PREFIX = "ai_trainer_daily_meals_v2_";
 
 export default function DailyMeal() {
   const [selectedDate, setSelectedDate] = useState(today());
@@ -42,16 +42,8 @@ export default function DailyMeal() {
   const [targetMealId, setTargetMealId] = useState("meal-1");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [foodSearch, setFoodSearch] = useState("");
-  const [selectedFoodId, setSelectedFoodId] = useState("eggs-whole");
-  const [amountInput, setAmountInput] = useState("2");
-
-  // Custom food fields (when selectedFoodId === "custom")
-  const [customName, setCustomName] = useState("");
-  const [customUnit, setCustomUnit] = useState("gm");
-  const [customCalories, setCustomCalories] = useState("");
-  const [customProtein, setCustomProtein] = useState("");
-  const [customCarbs, setCustomCarbs] = useState("");
-  const [customFat, setCustomFat] = useState("");
+  const [selectedFoodId, setSelectedFoodId] = useState(FOOD_CATALOG[0].id);
+  const [amountInput, setAmountInput] = useState(String(FOOD_CATALOG[0].defaultAmount));
 
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -81,7 +73,6 @@ export default function DailyMeal() {
     } catch {
       /* ignore */
     }
-    // If it's today and nothing saved, use default sample; otherwise empty slots
     if (selectedDate === today()) {
       setMeals(getDefaultSampleMeals());
     } else {
@@ -103,47 +94,74 @@ export default function DailyMeal() {
     }
   };
 
+  // Filtered food catalog for dropdown
+  const filteredCatalog = useMemo(() => {
+    const q = foodSearch.trim().toLowerCase();
+    return FOOD_CATALOG.filter((item) => {
+      const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.servingSize.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+  }, [categoryFilter, foodSearch]);
+
   // Find currently selected food object from catalog
   const selectedFoodObj = useMemo(() => {
-    if (selectedFoodId === "custom") {
-      return {
-        id: "custom",
-        name: customName || "Custom Food",
-        unit: customUnit,
-        unitLabel: customUnit,
-        isCustom: true,
-        calories: Number(customCalories) || 0,
-        protein: Number(customProtein) || 0,
-        carbs: Number(customCarbs) || 0,
-        fat: Number(customFat) || 0,
-      };
+    return FOOD_CATALOG.find((f) => f.id === selectedFoodId) || filteredCatalog[0] || FOOD_CATALOG[0];
+  }, [selectedFoodId, filteredCatalog]);
+
+  const handleCategoryChange = (nextCat) => {
+    setCategoryFilter(nextCat);
+    setFormError("");
+    const q = foodSearch.trim().toLowerCase();
+    const nextList = FOOD_CATALOG.filter((item) => {
+      const matchesCategory = nextCat === "All" || item.category === nextCat;
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.servingSize.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+    if (nextList.length > 0 && !nextList.some((f) => f.id === selectedFoodId)) {
+      setSelectedFoodId(nextList[0].id);
+      setAmountInput(String(nextList[0].defaultAmount));
     }
-    return FOOD_CATALOG.find((f) => f.id === selectedFoodId) || FOOD_CATALOG[0];
-  }, [selectedFoodId, customName, customUnit, customCalories, customProtein, customCarbs, customFat]);
+  };
+
+  const handleSearchChange = (value) => {
+    setFoodSearch(value);
+    setFormError("");
+    const q = value.trim().toLowerCase();
+    const nextList = FOOD_CATALOG.filter((item) => {
+      const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
+      const matchesSearch =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.servingSize.toLowerCase().includes(q);
+      return matchesCategory && matchesSearch;
+    });
+    if (nextList.length > 0 && !nextList.some((f) => f.id === selectedFoodId)) {
+      setSelectedFoodId(nextList[0].id);
+      setAmountInput(String(nextList[0].defaultAmount));
+    }
+  };
 
   // When food selection changes, update default amount
   const handleSelectFood = (foodId) => {
     setSelectedFoodId(foodId);
     setFormError("");
-    if (foodId !== "custom") {
-      const found = FOOD_CATALOG.find((f) => f.id === foodId);
-      if (found) {
-        setAmountInput(String(found.defaultAmount || 100));
-      }
+    const found = FOOD_CATALOG.find((f) => f.id === foodId);
+    if (found) {
+      setAmountInput(String(found.defaultAmount));
     }
   };
 
-  // Filtered food catalog for dropdown
-  const filteredCatalog = useMemo(() => {
-    return FOOD_CATALOG.filter((item) => {
-      const matchesCategory = categoryFilter === "All" || item.category === categoryFilter;
-      const q = foodSearch.trim().toLowerCase();
-      const matchesSearch = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
-      return matchesCategory && matchesSearch;
-    });
-  }, [categoryFilter, foodSearch]);
-
-  // Calculate live preview calories for current form input
+  // Calculate live preview calories & protein for current form input
   const livePreview = useMemo(() => {
     const qty = Number(amountInput) || 0;
     return calculateFoodCalories(selectedFoodObj, qty);
@@ -154,8 +172,6 @@ export default function DailyMeal() {
     const perMeal = {};
     let totalCals = 0;
     let totalProt = 0;
-    let totalCarbs = 0;
-    let totalFat = 0;
     let totalItems = 0;
     let activeMeals = 0;
 
@@ -163,14 +179,10 @@ export default function DailyMeal() {
       const items = meals[slot.id] || [];
       let cals = 0;
       let p = 0;
-      let c = 0;
-      let f = 0;
 
       items.forEach((item) => {
         cals += Number(item.calories) || 0;
         p += Number(item.protein) || 0;
-        c += Number(item.carbs) || 0;
-        f += Number(item.fat) || 0;
         totalItems += 1;
       });
 
@@ -179,23 +191,17 @@ export default function DailyMeal() {
       perMeal[slot.id] = {
         calories: Math.round(cals),
         protein: Math.round(p * 10) / 10,
-        carbs: Math.round(c * 10) / 10,
-        fat: Math.round(f * 10) / 10,
         count: items.length,
       };
 
       totalCals += cals;
       totalProt += p;
-      totalCarbs += c;
-      totalFat += f;
     });
 
     return {
       perMeal,
       totalCalories: Math.round(totalCals),
       totalProtein: Math.round(totalProt * 10) / 10,
-      totalCarbs: Math.round(totalCarbs * 10) / 10,
-      totalFat: Math.round(totalFat * 10) / 10,
       totalItems,
       activeMeals,
     };
@@ -207,35 +213,26 @@ export default function DailyMeal() {
     setFormError("");
     setSuccessMsg("");
 
-    const qty = Number(amountInput);
-    if (!qty || qty <= 0) {
-      setFormError("Please enter a valid amount greater than 0.");
+    if (filteredCatalog.length === 0) {
+      setFormError("No matching food selected. Clear search or choose another category.");
       return;
     }
 
-    if (selectedFoodId === "custom") {
-      if (!customName.trim()) {
-        setFormError("Please enter a custom food name.");
-        return;
-      }
-      if (!customCalories || Number(customCalories) < 0) {
-        setFormError("Please enter valid calories for the custom food.");
-        return;
-      }
+    const qty = Number(amountInput);
+    if (!qty || qty <= 0) {
+      setFormError("Please enter a valid quantity greater than 0.");
+      return;
     }
 
     const calculated = calculateFoodCalories(selectedFoodObj, qty);
     const newItem = {
       id: "item-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
-      foodId: selectedFoodId,
-      name: selectedFoodId === "custom" ? customName.trim() : selectedFoodObj.name,
+      foodId: selectedFoodObj.id,
+      name: selectedFoodObj.name,
       amount: qty,
-      unit: selectedFoodId === "custom" ? customUnit : selectedFoodObj.unit,
+      unit: selectedFoodObj.unit,
       calories: calculated.calories,
       protein: calculated.protein,
-      carbs: calculated.carbs,
-      fat: calculated.fat,
-      isCustom: selectedFoodId === "custom",
     };
 
     const targetList = meals[targetMealId] || [];
@@ -246,16 +243,9 @@ export default function DailyMeal() {
 
     persistMeals(updatedMeals);
     const targetSlot = MEAL_SLOTS.find((s) => s.id === targetMealId);
-    setSuccessMsg(`Added ${newItem.name} (${newItem.amount} ${newItem.unit} • ${newItem.calories} kcal) to ${targetSlot?.name}!`);
-
-    // Reset custom fields if custom was added
-    if (selectedFoodId === "custom") {
-      setCustomName("");
-      setCustomCalories("");
-      setCustomProtein("");
-      setCustomCarbs("");
-      setCustomFat("");
-    }
+    setSuccessMsg(
+      `Added ${newItem.name} (${newItem.amount} ${newItem.unit} • ${newItem.protein}g protein • ${newItem.calories} kcal) to ${targetSlot?.name}!`
+    );
   };
 
   // Delete an item from a meal
@@ -280,7 +270,7 @@ export default function DailyMeal() {
   // Reset to default sample meals
   const handleResetSample = () => {
     persistMeals(getDefaultSampleMeals());
-    setSuccessMsg("Reset to standard sample meal plan for today.");
+    setSuccessMsg("Reset to sample meal plan for today.");
   };
 
   // Clear all meals for this day
@@ -309,7 +299,7 @@ export default function DailyMeal() {
       <div className="dm-header">
         <div>
           <h1>Daily Meal</h1>
-          <p>Log your meals (Meal 1 to 6), track food portions, and calculate your total daily calories.</p>
+          <p>Log your meals (Meal 1 to 6), track protein (gm), and calculate your total daily calories.</p>
         </div>
 
         {/* Date Navigator */}
@@ -348,7 +338,7 @@ export default function DailyMeal() {
         </div>
       </div>
 
-      {/* Top Calorie Overview Cards */}
+      {/* Top Calorie & Protein Overview Cards */}
       <div className="dm-overview-grid">
         {/* Total Calories Card */}
         <div className="dm-stat-card primary">
@@ -360,17 +350,18 @@ export default function DailyMeal() {
           <span className="dm-stat-sub">
             {formatDateDisplay(selectedDate)}
           </span>
-          <div className="dm-macros-row">
-            <span className="dm-macro-pill protein" title="Total Protein">
-              P: {mealCalculations.totalProtein}g
-            </span>
-            <span className="dm-macro-pill carbs" title="Total Carbohydrates">
-              C: {mealCalculations.totalCarbs}g
-            </span>
-            <span className="dm-macro-pill fat" title="Total Healthy Fats">
-              F: {mealCalculations.totalFat}g
-            </span>
+        </div>
+
+        {/* Total Protein Card */}
+        <div className="dm-stat-card primary">
+          <span className="dm-stat-title">Total Daily Protein</span>
+          <div className="dm-stat-value">
+            {mealCalculations.totalProtein}
+            <span>gm</span>
           </div>
+          <span className="dm-stat-sub">
+            {mealCalculations.activeMeals} / 6 meals • {mealCalculations.totalItems} food item{mealCalculations.totalItems === 1 ? "" : "s"}
+          </span>
         </div>
 
         {/* Daily Target & Status Card */}
@@ -390,18 +381,6 @@ export default function DailyMeal() {
             )}
           </span>
         </div>
-
-        {/* Meals Logged Summary Card */}
-        <div className="dm-stat-card">
-          <span className="dm-stat-title">Meals Logged</span>
-          <div className="dm-stat-value">
-            {mealCalculations.activeMeals} / 6
-            <span>meals</span>
-          </div>
-          <span className="dm-stat-sub">
-            {mealCalculations.totalItems} food item{mealCalculations.totalItems === 1 ? "" : "s"} tracked
-          </span>
-        </div>
       </div>
 
       {/* Quick Add Food to Meal Card */}
@@ -413,7 +392,7 @@ export default function DailyMeal() {
               type="button"
               className="dm-portion-chip"
               onClick={handleResetSample}
-              title="Fill with standard healthy meal plan"
+              title="Fill with sample meal plan"
             >
               Reset Sample Meals
             </button>
@@ -464,7 +443,7 @@ export default function DailyMeal() {
                 id="dm-category-select"
                 className="dm-select"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={(e) => handleCategoryChange(e.target.value)}
               >
                 {FOOD_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -476,15 +455,15 @@ export default function DailyMeal() {
 
             {/* Food Selector */}
             <div className="dm-form-group" style={{ gridColumn: "span 2" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <label htmlFor="dm-food-select">Select Food Item</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <label htmlFor="dm-food-select">Select Food ({filteredCatalog.length} / {FOOD_CATALOG.length})</label>
                 <input
                   type="text"
-                  placeholder="Search food (e.g. egg, rice, chicken)..."
+                  placeholder="Search food (e.g. oats, tilapia, egg)..."
                   className="dm-input"
                   style={{ width: "240px", padding: "4px 8px", fontSize: "12px", height: "30px" }}
                   value={foodSearch}
-                  onChange={(e) => setFoodSearch(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                 />
               </div>
               <select
@@ -493,20 +472,23 @@ export default function DailyMeal() {
                 value={selectedFoodId}
                 onChange={(e) => handleSelectFood(e.target.value)}
               >
-                <optgroup label="Popular Fitness Foods (Eggs, Rice, Oats, Chicken, etc.)">
-                  {filteredCatalog.map((food) => (
+                {filteredCatalog.length === 0 ? (
+                  <option value="" disabled>
+                    No matching foods found
+                  </option>
+                ) : (
+                  filteredCatalog.map((food) => (
                     <option key={food.id} value={food.id}>
-                      {food.name} •{" "}
-                      {food.caloriesPerUnit !== undefined
-                        ? `${food.caloriesPerUnit} kcal / ${food.unit}`
-                        : `${food.caloriesPer100} kcal / 100${food.unit}`}
+                      {food.name} • {food.servingSize} • {food.baseProtein}g protein • {food.baseCalories} kcal
                     </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Custom Item">
-                  <option value="custom">+ Custom Food (Enter your own)...</option>
-                </optgroup>
+                  ))
+                )}
               </select>
+              <span style={{ fontSize: "12px", color: "var(--muted)", fontWeight: "600" }}>
+                Serving Reference: <strong style={{ color: "var(--blue-dark)" }}>{selectedFoodObj.servingSize}</strong> ={" "}
+                <strong style={{ color: "var(--blue)" }}>{selectedFoodObj.baseProtein}g protein</strong>,{" "}
+                <strong style={{ color: "var(--blue)" }}>{selectedFoodObj.baseCalories} kcal</strong>
+              </span>
             </div>
 
             {/* Quantity / Amount Input */}
@@ -545,76 +527,19 @@ export default function DailyMeal() {
             </div>
           </div>
 
-          {/* Custom Food Extra Fields */}
-          {selectedFoodId === "custom" && (
-            <div
-              className="dm-form-grid"
-              style={{ marginTop: "14px", padding: "12px", border: "1.5px dashed var(--blue)", borderRadius: "8px" }}
-            >
-              <div className="dm-form-group">
-                <label>Custom Food Name</label>
-                <input
-                  type="text"
-                  className="dm-input"
-                  placeholder="e.g. Protein Pancake"
-                  value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="dm-form-group">
-                <label>Unit</label>
-                <select
-                  className="dm-select"
-                  value={customUnit}
-                  onChange={(e) => setCustomUnit(e.target.value)}
-                >
-                  <option value="gm">gm</option>
-                  <option value="piece">piece</option>
-                  <option value="ml">ml</option>
-                  <option value="slice">slice</option>
-                  <option value="scoop">scoop</option>
-                  <option value="bowl">bowl</option>
-                </select>
-              </div>
-              <div className="dm-form-group">
-                <label>Total Calories (kcal)</label>
-                <input
-                  type="number"
-                  min="0"
-                  className="dm-input"
-                  placeholder="e.g. 250"
-                  value={customCalories}
-                  onChange={(e) => setCustomCalories(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="dm-form-group">
-                <label>Protein (g) (optional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  className="dm-input"
-                  placeholder="e.g. 15"
-                  value={customProtein}
-                  onChange={(e) => setCustomProtein(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Live Calorie Preview & Add Button */}
+          {/* Live Protein & Calorie Preview & Add Button */}
           <div className="dm-preview-box">
-            <div className="dm-preview-info">
-              <span className="dm-preview-label">Calculated for {amountInput || 0} {selectedFoodObj.unit}:</span>
+            <div className="dm-preview-info" style={{ flexWrap: "wrap" }}>
+              <span className="dm-preview-label">
+                Calculated for {amountInput || 0} {selectedFoodObj.unit}:
+              </span>
               <span className="dm-preview-cals">{livePreview.calories} kcal</span>
-              <span style={{ fontSize: "12px", color: "var(--muted)", fontWeight: "600", marginLeft: "6px" }}>
-                ({livePreview.protein}g Protein • {livePreview.carbs}g Carbs • {livePreview.fat}g Fat)
+              <span className="dm-macro-pill protein" style={{ marginLeft: "6px" }}>
+                Protein: {livePreview.protein} gm
               </span>
             </div>
 
-            <button type="submit" className="dm-btn">
+            <button type="submit" className="dm-btn" disabled={filteredCatalog.length === 0}>
               + Add to {MEAL_SLOTS.find((s) => s.id === targetMealId)?.name}
             </button>
           </div>
@@ -637,7 +562,7 @@ export default function DailyMeal() {
         <div className="dm-meals-grid">
           {MEAL_SLOTS.map((slot) => {
             const items = meals[slot.id] || [];
-            const stats = mealCalculations.perMeal[slot.id] || { calories: 0, protein: 0, carbs: 0, fat: 0 };
+            const stats = mealCalculations.perMeal[slot.id] || { calories: 0, protein: 0 };
 
             return (
               <div key={slot.id} className="dm-meal-card">
@@ -647,9 +572,10 @@ export default function DailyMeal() {
                     <h3 className="dm-meal-title">{slot.name}</h3>
                     <span className="dm-meal-time">• {slot.timeLabel}</span>
                   </div>
-                  <span className="dm-meal-cals-badge">
-                    {stats.calories} kcal
-                  </span>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                    <span className="dm-macro-pill protein">{stats.protein}g protein</span>
+                    <span className="dm-meal-cals-badge">{stats.calories} kcal</span>
+                  </div>
                 </div>
 
                 {/* Items in this Meal */}
@@ -664,7 +590,7 @@ export default function DailyMeal() {
                         <div className="dm-item-info">
                           <span className="dm-item-name">{item.name}</span>
                           <span className="dm-item-meta">
-                            {item.amount} {item.unit} • P: {item.protein}g | C: {item.carbs}g | F: {item.fat}g
+                            {item.amount} {item.unit} • Protein: <strong>{item.protein} gm</strong>
                           </span>
                         </div>
 
@@ -687,8 +613,7 @@ export default function DailyMeal() {
                 {/* Meal Card Footer */}
                 <div className="dm-meal-footer">
                   <span style={{ fontSize: "12px", color: "var(--muted)", fontWeight: "600" }}>
-                    Subtotal: <strong>{stats.calories} kcal</strong>
-                    {stats.calories > 0 && ` (P: ${stats.protein}g | C: ${stats.carbs}g | F: ${stats.fat}g)`}
+                    Subtotal: <strong>{stats.calories} kcal</strong> • Protein: <strong>{stats.protein} gm</strong>
                   </span>
 
                   <div style={{ display: "flex", gap: "10px" }}>
@@ -731,13 +656,7 @@ export default function DailyMeal() {
             </p>
             <div className="dm-macros-row" style={{ marginTop: "10px" }}>
               <span className="dm-macro-pill protein">
-                Protein: <strong>{mealCalculations.totalProtein}g</strong>
-              </span>
-              <span className="dm-macro-pill carbs">
-                Carbs: <strong>{mealCalculations.totalCarbs}g</strong>
-              </span>
-              <span className="dm-macro-pill fat">
-                Fats: <strong>{mealCalculations.totalFat}g</strong>
+                Total Protein: <strong>{mealCalculations.totalProtein} gm</strong>
               </span>
             </div>
           </div>
