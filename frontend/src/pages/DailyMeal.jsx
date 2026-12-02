@@ -48,18 +48,33 @@ export default function DailyMeal() {
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [calorieTarget, setCalorieTarget] = useState(2200);
+  const [proteinTarget, setProteinTarget] = useState({ min: 105, max: 140 });
+  const [userProfile, setUserProfile] = useState(null);
 
-  // Load nutrition plan target if available
+  // Load nutrition plan and user profile targets
   useEffect(() => {
-    api.getNutritionPlan()
-      .then((plan) => {
-        if (plan && plan.daily_calorie_target) {
-          setCalorieTarget(plan.daily_calorie_target);
-        }
-      })
-      .catch(() => {
-        /* fallback default remains 2200 */
-      });
+    Promise.all([
+      api.getNutritionPlan().catch(() => null),
+      api.getProfile().catch(() => null),
+    ]).then(([plan, profile]) => {
+      if (profile) setUserProfile(profile);
+      if (plan?.daily_calorie_target) {
+        setCalorieTarget(plan.daily_calorie_target);
+      }
+      if (plan?.protein_min_g !== undefined && plan?.protein_max_g !== undefined) {
+        setProteinTarget({
+          min: Number(plan.protein_min_g),
+          max: Number(plan.protein_max_g),
+        });
+      } else if (profile?.weight) {
+        const w = Number(profile.weight);
+        const exercises = profile.activity !== "sedentary";
+        setProteinTarget({
+          min: Math.round(w * (exercises ? 1.5 : 1)),
+          max: Math.round(w * (exercises ? 2 : 1)),
+        });
+      }
+    });
   }, []);
 
   // Load meals when selectedDate changes
@@ -292,6 +307,12 @@ export default function DailyMeal() {
   };
 
   const calDifference = calorieTarget - mealCalculations.totalCalories;
+  const proteinTargetText =
+    proteinTarget.min === proteinTarget.max
+      ? `${proteinTarget.min}`
+      : `${proteinTarget.min}–${proteinTarget.max}`;
+  const proteinMinDiff = Math.round((proteinTarget.min - mealCalculations.totalProtein) * 10) / 10;
+  const proteinMaxDiff = Math.round((proteinTarget.max - mealCalculations.totalProtein) * 10) / 10;
 
   return (
     <div className="dm-page">
@@ -378,6 +399,30 @@ export default function DailyMeal() {
               <strong style={{ color: "#16a34a" }}>Goal met exactly!</strong>
             ) : (
               <strong style={{ color: "#d97706" }}>+{Math.abs(calDifference).toLocaleString()} kcal over target</strong>
+            )}
+          </span>
+        </div>
+
+        {/* Daily Protein Target Card (Based on User Profile) */}
+        <div className="dm-stat-card">
+          <span className="dm-stat-title">Daily Protein Target</span>
+          <div className="dm-stat-value">
+            {proteinTargetText}
+            <span>gm</span>
+          </div>
+          <span className="dm-stat-sub">
+            {proteinMinDiff > 0 ? (
+              <strong style={{ color: "var(--blue)" }}>
+                {proteinMinDiff} gm {proteinTarget.min === proteinTarget.max ? "remaining" : "to min goal"}
+              </strong>
+            ) : proteinMaxDiff >= 0 ? (
+              <strong style={{ color: "#16a34a" }}>
+                {proteinTarget.min === proteinTarget.max
+                  ? "Protein goal met!"
+                  : `In target range (${proteinMaxDiff} gm to max)`}
+              </strong>
+            ) : (
+              <strong style={{ color: "#d97706" }}>+{Math.abs(proteinMaxDiff)} gm over max</strong>
             )}
           </span>
         </div>
@@ -657,6 +702,13 @@ export default function DailyMeal() {
             <div className="dm-macros-row" style={{ marginTop: "10px" }}>
               <span className="dm-macro-pill protein">
                 Total Protein: <strong>{mealCalculations.totalProtein} gm</strong>
+              </span>
+              <span className="dm-macro-pill">
+                Protein Target: <strong>{proteinTargetText} gm</strong>
+                {userProfile?.weight ? ` (${userProfile.weight} kg profile)` : ""}
+              </span>
+              <span className="dm-macro-pill">
+                Calorie Target: <strong>{calorieTarget.toLocaleString()} kcal</strong>
               </span>
             </div>
           </div>
