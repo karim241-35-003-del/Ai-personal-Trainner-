@@ -133,7 +133,7 @@ function determineEggAllocation(goal, activity, location, pMax) {
   if (minEggs === 3 && maxEggs === 4 && pMax >= 120) eggs = 4;
   if (minEggs === 1 && maxEggs === 2 && pMax >= 85) eggs = 2;
 
-  // Scale eggs down gently when protein cap is low so Meal-5 Chicken stays >= 60g
+  // Scale eggs down gently when protein ceiling is low so Meal-5 Chicken stays >= 60g
   if (pMax <= 75) eggs = 1;
   else if (pMax <= 85) eggs = Math.min(eggs, 2);
   else if (pMax <= 112) eggs = Math.min(eggs, 3);
@@ -149,7 +149,9 @@ function determineEggAllocation(goal, activity, location, pMax) {
  * Universal Hard Invariants:
  * 1. proteinMin <= plannedProtein <= proteinMax (or within ±2g if single sedentary target)
  * 2. |plannedCalories - targetCalories| <= 50 kcal (without ever violating #1)
- * 3. Meal-5 (Post-Workout) ALWAYS includes mandatory high-quality protein (Cooked Chicken Breast >= 60g)
+ * 3. Meal-5 (Post-Workout) strictly contains Boiled Potato + Cooked Chicken Breast (>= 60g)
+ * 4. Banana stays strictly in Meal-4 (Pre-Workout) — NEVER in Meal-5
+ * 5. Butter, Olive Oil, and Honey strictly capped at max 1 tbsp
  *
  * @param {number} targetCalories
  * @param {{ min: number, max: number } | [number, number] | string | number} proteinRange
@@ -165,7 +167,6 @@ export function generatePersonalizedDiet(
   const safeCalories = clamp(Math.round(Number(targetCalories) || 2000), 900, 5500);
   const { pMin, pMax } = parseProteinRange(proteinRange);
 
-  // Single sedentary target allows ±2g tolerance; range targets have ZERO exception bounds
   const isSingleTarget = pMin === pMax;
   const effectiveMin = isSingleTarget ? Math.max(0, pMin - 2) : pMin;
   const effectiveMax = isSingleTarget ? pMax + 2 : pMax;
@@ -186,17 +187,22 @@ export function generatePersonalizedDiet(
   const isTightProteinBudget = effectiveMax <= 115;
   const isVeryLowProtein = effectiveMax <= 85;
 
+  // Hard condiment caps (max 1 tbsp)
+  const MAX_BUTTER_TBSP = 1;
+  const MAX_OIL_TBSP = 1;
+  const MAX_HONEY_TBSP = 1;
+
   // 1. Egg allocation based on activity & goal (hard max: 4)
   let eggsPcs = determineEggAllocation(normalizedGoal, activity, location, effectiveMax);
 
-  // 2. Mandatory Meal-5 Post-Workout Protein (minimum 60g Cooked Chicken Breast ALWAYS!)
+  // 2. Mandatory Meal-5 Post-Workout Protein (minimum 60g Cooked Chicken Breast ALWAYS)
   const MIN_POST_CHICKEN = 60;
   const maxMeat = 280;
-  let chickenPostG = effectiveMax >= 165 ? 110 : effectiveMax >= 125 ? 100 : effectiveMax >= 100 ? 70 : 60;
+  let chickenPostG = effectiveMax >= 165 ? 120 : effectiveMax >= 125 ? 100 : effectiveMax >= 100 ? 70 : 60;
   let chickenLunchG = isHighProteinBudget ? 110 : isVeryLowProtein ? 60 : 70;
   let tilapiaG = isVeryLowProtein ? 0 : isHighProteinBudget ? 100 : 60;
 
-  // 3. Secondary foods initialized conservatively for tight ceilings
+  // 3. Secondary foods scaled smoothly (Oats 30-80g, Milk 100-250ml, Honey/Oil/Butter <= 1 tbsp)
   let oatsG = isVeryLowProtein ? 30 : isTightProteinBudget || safeCalories < 1800 ? 40 : isGain ? 60 : 50;
   let almondsPcs = isVeryLowProtein ? 6 : isTightProteinBudget || safeCalories < 1800 ? 10 : 15;
   let milkMeal1Ml = isVeryLowProtein ? 100 : isTightProteinBudget || safeCalories < 1800 ? 150 : isGain ? 250 : 200;
@@ -204,15 +210,13 @@ export function generatePersonalizedDiet(
 
   let honeyTbsp = isLose || safeCalories < 1800 ? 0.5 : 1;
   let oliveOilTbsp = isLose || safeCalories < 1800 ? 0.5 : 1;
-  let pbTbsp = isVeryLowProtein ? 0.5 : isTightProteinBudget || safeCalories < 1800 ? 0.5 : isGain && safeCalories >= 3100 ? 1.5 : 1;
+  let pbTbsp = isVeryLowProtein ? 0.5 : isTightProteinBudget || safeCalories < 1800 ? 0.5 : 1;
 
   const useTokDoiInMeal2 = isLose && safeCalories >= 1800 && !isVeryLowProtein;
   let butterTbsp = useTokDoiInMeal2 ? 0 : safeCalories < 1800 ? 0.5 : isGain ? 1 : 0.5;
   let tokDoiMeal2Grams = useTokDoiInMeal2 ? 80 : 0;
 
   let tokDoiMeal3Grams = isVeryLowProtein ? 0 : isTightProteinBudget || safeCalories < 1800 ? 50 : 100;
-  let tokDoiMeal5Grams = isHighProteinBudget ? 0 : !isTightProteinBudget && safeCalories >= 1800 ? 60 : 0;
-
   let cholaGrams = isVeryLowProtein ? 0 : isTightProteinBudget || safeCalories < 1800 ? 30 : isGain ? 60 : 50;
 
   let saladGrams = safeCalories < 1700 ? 80 : 100;
@@ -222,10 +226,10 @@ export function generatePersonalizedDiet(
   let breadMeal2Slices = isVeryLowProtein ? 1 : safeCalories >= 2800 ? 2 : 1;
   let breadMeal4Slices = isVeryLowProtein ? 0 : safeCalories >= 3200 ? 2 : 1;
 
-  const meal4FruitId = isLose ? "apple" : "banana";
+  // Banana strictly in Meal-4 only (never Meal-5)
+  const meal4FruitId = isLose && safeCalories < 1900 ? "apple" : "banana";
   let meal4FruitAmount = 1;
-  const meal5FruitId = isGain ? "banana" : "apple";
-  let meal5FruitAmount = !isHighProteinBudget && tokDoiMeal5Grams === 0 && safeCalories >= 1800 ? 1 : 0;
+  let meal2AppleAmount = 0;
 
   let riceLunchG = safeCalories < 1700 ? 100 : safeCalories >= 3000 ? 200 : 150;
   let riceDinnerG = safeCalories < 1700 ? 100 : safeCalories >= 3000 ? 200 : 150;
@@ -238,6 +242,7 @@ export function generatePersonalizedDiet(
     ...(honeyTbsp > 0 ? [["honey", honeyTbsp]] : []),
     ...(eggsPcs > 0 ? [["whole_egg", eggsPcs]] : []),
     ...(vitCFruitGrams > 0 ? [["vitamin_c_fruits", vitCFruitGrams]] : []),
+    ...(meal2AppleAmount > 0 ? [["apple", meal2AppleAmount]] : []),
     ...(breadMeal2Slices > 0 ? [["bread", breadMeal2Slices]] : []),
     ...(butterTbsp > 0 ? [["butter", butterTbsp]] : []),
     ...(tokDoiMeal2Grams > 0 ? [["tok_doi", tokDoiMeal2Grams]] : []),
@@ -252,8 +257,6 @@ export function generatePersonalizedDiet(
     ...(meal4FruitAmount > 0 ? [[meal4FruitId, meal4FruitAmount]] : []),
     ...(potatoG > 0 ? [["boiled_potato", potatoG]] : []),
     ...(chickenPostG > 0 ? [["chicken_breast", chickenPostG]] : []),
-    ...(tokDoiMeal5Grams > 0 ? [["tok_doi", tokDoiMeal5Grams]] : []),
-    ...(meal5FruitAmount > 0 ? [[meal5FruitId, meal5FruitAmount]] : []),
     ...(riceDinnerG > 0 ? [["white_rice", riceDinnerG]] : []),
     ...(tilapiaG > 0 ? [["tilapia_fish", tilapiaG]] : []),
     ...(spinachGrams > 0 ? [["spinach", spinachGrams]] : []),
@@ -275,26 +278,46 @@ export function generatePersonalizedDiet(
   };
 
   /**
-   * Scales protein DOWN while STRICTLY PROTECTING Meal-5 Post-Workout Chicken (>= 60g):
-   * 1. Drop/scale secondary proteins first (Chola, extra/bedtime Milk, Tok Doi, Peanut Butter, Oats, Almonds, Bread)
-   * 2. Trim meat surplus above 60-80g (Dinner Tilapia, Meal-3 Chicken, Meal-5 Chicken down to MIN_POST_CHICKEN=60g)
-   * 3. Scale Eggs down (4 -> 3 -> 2 -> 1)
-   * 4. Drop Dinner Tilapia / Meal-3 Chicken ONLY if cap is extremely low, NEVER dropping Meal-5 below 60g
+   * Scales protein DOWN while STRICTLY PROTECTING Meal-5 Post-Workout Chicken (>= 60g).
+   * - Normal mode (prioritizeMeatFirst = false): trim secondary proteins first, keep 60-80g+ meats.
+   * - Calorie-short mode (prioritizeMeatFirst = true): trim excess lean meats/dairy first (most protein
+   *   per kcal) so calorie-rich carbs/PB/bread/oats have protein headroom to reach safeCalories.
    */
-  const reduceProteinBelow = (cap) => {
-    for (let step = 0; step < 70; step++) {
+  const reduceProteinBelow = (cap, prioritizeMeatFirst = false) => {
+    for (let step = 0; step < 80; step++) {
       const t = calcTotals();
       if (t.protein <= cap) return true;
+
+      if (prioritizeMeatFirst) {
+        if (tilapiaG > 60) tilapiaG -= 10;
+        else if (chickenLunchG > 60) chickenLunchG -= 10;
+        else if (chickenPostG > MIN_POST_CHICKEN) chickenPostG -= 10;
+        else if (tilapiaG > 0) tilapiaG = 0;
+        else if (tokDoiMeal3Grams > 0) tokDoiMeal3Grams = 0;
+        else if (tokDoiMeal2Grams > 0) tokDoiMeal2Grams = 0;
+        else if (cholaGrams > 0) cholaGrams = 0;
+        else if (milkMeal6Ml > 0) milkMeal6Ml = 0;
+        else if (chickenLunchG > 0) chickenLunchG = 0;
+        else if (eggsPcs > 2) eggsPcs -= 1;
+        else if (eggsPcs > 1 && effectiveMax <= 85) eggsPcs -= 1;
+        else if (milkMeal1Ml > 0) milkMeal1Ml = 0;
+        else if (oatsG > 0) oatsG -= 10;
+        else if (pbTbsp > 0) pbTbsp = 0;
+        else if (almondsPcs > 0) almondsPcs = 0;
+        else if (breadMeal4Slices > 0) breadMeal4Slices -= 1;
+        else if (breadMeal2Slices > 0) breadMeal2Slices -= 1;
+        else if (eggsPcs > 0 && effectiveMax <= 72) eggsPcs -= 1;
+        else break;
+        continue;
+      }
 
       if (cholaGrams > 30) cholaGrams -= 10;
       else if (cholaGrams > 0) cholaGrams = 0;
       else if (milkMeal6Ml > 150) milkMeal6Ml -= 50;
       else if (milkMeal6Ml > 0) milkMeal6Ml = 0;
-      else if (tokDoiMeal5Grams > 0) tokDoiMeal5Grams = 0;
       else if (tokDoiMeal2Grams > 0) tokDoiMeal2Grams = 0;
       else if (tokDoiMeal3Grams > 40) tokDoiMeal3Grams -= 10;
       else if (tokDoiMeal3Grams > 0) tokDoiMeal3Grams = 0;
-      else if (pbTbsp > 0.5) pbTbsp = 0.5;
       else if (oatsG > 40) oatsG -= 10;
       else if (milkMeal1Ml > 150) milkMeal1Ml -= 50;
       else if (almondsPcs > 6) almondsPcs -= 2;
@@ -306,27 +329,28 @@ export function generatePersonalizedDiet(
       else if (tilapiaG > 60) tilapiaG -= 10;
       else if (chickenLunchG > 60) chickenLunchG -= 10;
       else if (chickenPostG > MIN_POST_CHICKEN) chickenPostG -= 10;
-      else if (pbTbsp > 0) pbTbsp = 0;
+      else if (pbTbsp > 0.5) pbTbsp = 0.5;
       else if (milkMeal1Ml > 100) milkMeal1Ml -= 50;
       else if (oatsG > 30) oatsG -= 10;
       else if (eggsPcs > 2) eggsPcs -= 1;
       else if (eggsPcs > 1 && effectiveMax <= 85) eggsPcs -= 1;
-      else if (tilapiaG > 0) tilapiaG = 0; // Drop dinner tilapia before touching Meal-5 chicken (60g+)
+      else if (tilapiaG > 0) tilapiaG = 0;
       else if (milkMeal1Ml > 0) milkMeal1Ml = 0;
       else if (almondsPcs > 0) almondsPcs = 0;
       else if (breadMeal4Slices > 0) breadMeal4Slices = 0;
       else if (breadMeal2Slices > 0) breadMeal2Slices = 0;
+      else if (pbTbsp > 0) pbTbsp = 0;
       else if (oatsG > 0) oatsG = 0;
       else if (eggsPcs > 1) eggsPcs -= 1;
       else if (chickenLunchG > 50) chickenLunchG -= 10;
-      else if (chickenLunchG > 0 && effectiveMax < 68) chickenLunchG = 0; // Keep Meal-5 Chicken >= 60g intact
+      else if (chickenLunchG > 0 && effectiveMax < 85) chickenLunchG = 0; // Keep Meal-5 Chicken >= 60g intact
       else if (eggsPcs > 0 && effectiveMax < 45) eggsPcs = 0;
       else if (spinachGrams > 50) spinachGrams = 50;
       else if (saladGrams > 50) saladGrams = 50;
       else if (vitCFruitGrams > 50 && effectiveMax < 45) vitCFruitGrams = 50;
-      else if (riceDinnerG > 100) riceDinnerG -= 25;
-      else if (riceLunchG > 100) riceLunchG -= 25;
-      else if (potatoG > 100) potatoG -= 25;
+      else if (calcTotals().calories > safeCalories && riceDinnerG > 100) riceDinnerG -= 25;
+      else if (calcTotals().calories > safeCalories && riceLunchG > 100) riceLunchG -= 25;
+      else if (calcTotals().calories > safeCalories && potatoG > 100) potatoG -= 25;
       else break;
     }
     return calcTotals().protein <= cap;
@@ -336,7 +360,7 @@ export function generatePersonalizedDiet(
    * Scales protein UP toward goalProtein without exceeding effectiveMax or bursting calorie limit.
    */
   const increaseProteinToward = (goalProtein, calUpperLimit) => {
-    for (let step = 0; step < 60; step++) {
+    for (let step = 0; step < 65; step++) {
       const t = calcTotals();
       if (t.protein >= goalProtein) return true;
 
@@ -351,11 +375,11 @@ export function generatePersonalizedDiet(
       };
 
       if (chickenPostG < MIN_POST_CHICKEN && tryBump(() => { chickenPostG = MIN_POST_CHICKEN; }, () => { chickenPostG = 0; })) continue;
-      if (chickenLunchG === 0 && tryBump(() => { chickenLunchG = 60; }, () => { chickenLunchG = 0; })) continue;
+      if (chickenLunchG === 0 && effectiveMax > 85 && tryBump(() => { chickenLunchG = 60; }, () => { chickenLunchG = 0; })) continue;
       if (tilapiaG === 0 && effectiveMax > 85 && tryBump(() => { tilapiaG = 60; }, () => { tilapiaG = 0; })) continue;
 
       if (chickenPostG <= chickenLunchG && chickenPostG + 10 <= maxMeat && tryBump(() => { chickenPostG += 10; }, () => { chickenPostG -= 10; })) continue;
-      if (chickenLunchG <= tilapiaG && chickenLunchG + 10 <= maxMeat && tryBump(() => { chickenLunchG += 10; }, () => { chickenLunchG -= 10; })) continue;
+      if (chickenLunchG > 0 && chickenLunchG <= tilapiaG && chickenLunchG + 10 <= maxMeat && tryBump(() => { chickenLunchG += 10; }, () => { chickenLunchG -= 10; })) continue;
       if (tilapiaG > 0 && tilapiaG + 10 <= maxMeat && tryBump(() => { tilapiaG += 10; }, () => { tilapiaG -= 10; })) continue;
       if (chickenPostG + 10 <= maxMeat && tryBump(() => { chickenPostG += 10; }, () => { chickenPostG -= 10; })) continue;
       if (eggsPcs < 4 && tryBump(() => { eggsPcs += 1; }, () => { eggsPcs -= 1; })) continue;
@@ -370,11 +394,13 @@ export function generatePersonalizedDiet(
   };
 
   /**
-   * Adjusts calories cleanly toward safeCalories while STRICTLY rejecting any move
-   * that pushes plannedProtein outside [effectiveMin, effectiveMax] (once protein is in range).
+   * Adjusts calories cleanly toward safeCalories while:
+   * - Keeping Butter <= 1 tbsp, Olive Oil <= 1 tbsp, Honey <= 1 tbsp
+   * - Keeping Banana strictly in Meal-4 (Pre-Workout)
+   * - Rejecting any move that pushes plannedProtein outside [effectiveMin, effectiveMax]
    */
   const rebalanceCaloriesGuarded = (tolerance = 35, strictProteinGuard = true) => {
-    for (let iter = 0; iter < 60; iter++) {
+    for (let iter = 0; iter < 70; iter++) {
       const t = calcTotals();
       const calGap = safeCalories - t.calories;
       if (Math.abs(calGap) <= tolerance) break;
@@ -397,24 +423,29 @@ export function generatePersonalizedDiet(
 
       if (calGap > tolerance) {
         const pRoom = effectiveMax - t.protein;
-        if (pRoom >= 0.7 && riceLunchG <= riceDinnerG && riceLunchG + 25 <= 275 && tryCalStep(() => { riceLunchG += 25; }, () => { riceLunchG -= 25; })) continue;
-        if (pRoom >= 0.7 && riceDinnerG + 25 <= 275 && tryCalStep(() => { riceDinnerG += 25; }, () => { riceDinnerG -= 25; })) continue;
-        if (pRoom >= 0.5 && potatoG + 25 <= 275 && tryCalStep(() => { potatoG += 25; }, () => { potatoG -= 25; })) continue;
-        if (pRoom >= 1.7 && oatsG + 10 <= 80 && t.protein + 1.7 <= targetProtein + 5 && tryCalStep(() => { oatsG += 10; }, () => { oatsG -= 10; })) continue;
-        if (meal5FruitAmount < 1 && tryCalStep(() => { meal5FruitAmount += 1; }, () => { meal5FruitAmount -= 1; })) continue;
-        if (oliveOilTbsp + 0.5 <= 2 && tryCalStep(() => { oliveOilTbsp += 0.5; }, () => { oliveOilTbsp -= 0.5; })) continue;
-        if (butterTbsp + 0.5 <= 2 && !useTokDoiInMeal2 && tryCalStep(() => { butterTbsp += 0.5; }, () => { butterTbsp -= 0.5; })) continue;
-        if (honeyTbsp + 0.5 <= 1.5 && tryCalStep(() => { honeyTbsp += 0.5; }, () => { honeyTbsp -= 0.5; })) continue;
+        if (pRoom >= 0.7 && riceLunchG <= riceDinnerG && riceLunchG + 25 <= 250 && tryCalStep(() => { riceLunchG += 25; }, () => { riceLunchG -= 25; })) continue;
+        if (pRoom >= 0.7 && riceDinnerG + 25 <= 250 && tryCalStep(() => { riceDinnerG += 25; }, () => { riceDinnerG -= 25; })) continue;
+        if (pRoom >= 0.5 && potatoG + 25 <= 250 && tryCalStep(() => { potatoG += 25; }, () => { potatoG -= 25; })) continue;
+        if (pRoom >= 1.7 && effectiveMax > 80 && oatsG + 10 <= 80 && t.protein + 1.7 <= targetProtein + 5 && tryCalStep(() => { oatsG += 10; }, () => { oatsG -= 10; })) continue;
+        if (oliveOilTbsp + 0.5 <= MAX_OIL_TBSP && tryCalStep(() => { oliveOilTbsp += 0.5; }, () => { oliveOilTbsp -= 0.5; })) continue;
+        if (butterTbsp + 0.5 <= MAX_BUTTER_TBSP && !useTokDoiInMeal2 && tryCalStep(() => { butterTbsp += 0.5; }, () => { butterTbsp -= 0.5; })) continue;
+        if (honeyTbsp + 0.5 <= MAX_HONEY_TBSP && tryCalStep(() => { honeyTbsp += 0.5; }, () => { honeyTbsp -= 0.5; })) continue;
+        if (pbTbsp + 0.5 <= 1 && tryCalStep(() => { pbTbsp += 0.5; }, () => { pbTbsp -= 0.5; })) continue;
         if (breadMeal2Slices < 2 && tryCalStep(() => { breadMeal2Slices += 1; }, () => { breadMeal2Slices -= 1; })) continue;
         if (breadMeal4Slices < 2 && tryCalStep(() => { breadMeal4Slices += 1; }, () => { breadMeal4Slices -= 1; })) continue;
-        if (riceLunchG + 25 <= 350 && tryCalStep(() => { riceLunchG += 25; }, () => { riceLunchG -= 25; })) continue;
-        if (riceDinnerG + 25 <= 350 && tryCalStep(() => { riceDinnerG += 25; }, () => { riceDinnerG -= 25; })) continue;
-        if (potatoG + 25 <= 350 && tryCalStep(() => { potatoG += 25; }, () => { potatoG -= 25; })) continue;
+        if (pRoom < 3 && meal2AppleAmount < 1 && tryCalStep(() => { meal2AppleAmount += 1; }, () => { meal2AppleAmount -= 1; })) continue;
+        // Scale carbs cleanly past 250g up to 450g for high-calorie targets without violating 1 tbsp condiment caps
+        if (riceLunchG <= riceDinnerG && riceLunchG + 25 <= 450 && tryCalStep(() => { riceLunchG += 25; }, () => { riceLunchG -= 25; })) continue;
+        if (riceDinnerG + 25 <= 450 && tryCalStep(() => { riceDinnerG += 25; }, () => { riceDinnerG -= 25; })) continue;
+        if (potatoG + 25 <= 450 && tryCalStep(() => { potatoG += 25; }, () => { potatoG -= 25; })) continue;
+        if (meal2AppleAmount < 1 && tryCalStep(() => { meal2AppleAmount += 1; }, () => { meal2AppleAmount -= 1; })) continue;
         if (meal4FruitAmount < 2 && tryCalStep(() => { meal4FruitAmount += 1; }, () => { meal4FruitAmount -= 1; })) continue;
-        if (meal5FruitAmount < 2 && tryCalStep(() => { meal5FruitAmount += 1; }, () => { meal5FruitAmount -= 1; })) continue;
-        if (oliveOilTbsp + 0.5 <= 3.5 && tryCalStep(() => { oliveOilTbsp += 0.5; }, () => { oliveOilTbsp -= 0.5; })) continue;
-        if (butterTbsp + 0.5 <= 3.5 && tryCalStep(() => { butterTbsp += 0.5; }, () => { butterTbsp -= 0.5; })) continue;
-        if (honeyTbsp + 0.5 <= 3 && tryCalStep(() => { honeyTbsp += 0.5; }, () => { honeyTbsp -= 0.5; })) continue;
+        if (breadMeal2Slices < 3 && tryCalStep(() => { breadMeal2Slices += 1; }, () => { breadMeal2Slices -= 1; })) continue;
+        if (breadMeal4Slices < 3 && tryCalStep(() => { breadMeal4Slices += 1; }, () => { breadMeal4Slices -= 1; })) continue;
+        if (oatsG + 10 <= 100 && tryCalStep(() => { oatsG += 10; }, () => { oatsG -= 10; })) continue;
+        if (almondsPcs + 5 <= 25 && tryCalStep(() => { almondsPcs += 5; }, () => { almondsPcs -= 5; })) continue;
+        if (milkMeal1Ml + 50 <= 300 && tryCalStep(() => { milkMeal1Ml += 50; }, () => { milkMeal1Ml -= 50; })) continue;
+        if (vitCFruitGrams + 50 <= 200 && tryCalStep(() => { vitCFruitGrams += 50; }, () => { vitCFruitGrams -= 50; })) continue;
         break;
       } else {
         if (butterTbsp > 0.5 && tryCalStep(() => { butterTbsp -= 0.5; }, () => { butterTbsp += 0.5; })) continue;
@@ -425,9 +456,8 @@ export function generatePersonalizedDiet(
         if (potatoG - 25 >= 100 && tryCalStep(() => { potatoG -= 25; }, () => { potatoG += 25; })) continue;
         if (breadMeal4Slices > 1 && tryCalStep(() => { breadMeal4Slices -= 1; }, () => { breadMeal4Slices += 1; })) continue;
         if (breadMeal2Slices > 1 && tryCalStep(() => { breadMeal2Slices -= 1; }, () => { breadMeal2Slices += 1; })) continue;
-        if (oatsG - 10 >= 40 && tryCalStep(() => { oatsG -= 10; }, () => { oatsG += 10; })) continue;
-        if (tokDoiMeal5Grams > 0 && tryCalStep(() => { tokDoiMeal5Grams = 0; }, () => { tokDoiMeal5Grams = 50; })) continue;
-        if (meal5FruitAmount > 0 && tryCalStep(() => { meal5FruitAmount = 0; }, () => { meal5FruitAmount = 1; })) continue;
+        if (oatsG - 10 >= 30 && tryCalStep(() => { oatsG -= 10; }, () => { oatsG += 10; })) continue;
+        if (meal2AppleAmount > 0 && tryCalStep(() => { meal2AppleAmount -= 1; }, () => { meal2AppleAmount += 1; })) continue;
         if (tokDoiMeal2Grams > 0 && tryCalStep(() => { tokDoiMeal2Grams = 0; }, () => { tokDoiMeal2Grams = 50; })) continue;
         if (butterTbsp > 0 && tryCalStep(() => { butterTbsp = 0; }, () => { butterTbsp = 0.5; })) continue;
         if (oliveOilTbsp > 0 && tryCalStep(() => { oliveOilTbsp = 0; }, () => { oliveOilTbsp = 0.5; })) continue;
@@ -437,7 +467,6 @@ export function generatePersonalizedDiet(
         if (riceDinnerG - 25 >= 50 && tryCalStep(() => { riceDinnerG -= 25; }, () => { riceDinnerG += 25; })) continue;
         if (riceLunchG - 25 >= 50 && tryCalStep(() => { riceLunchG -= 25; }, () => { riceLunchG += 25; })) continue;
         if (potatoG - 25 >= 50 && tryCalStep(() => { potatoG -= 25; }, () => { potatoG += 25; })) continue;
-        if (oatsG - 10 >= 20 && tryCalStep(() => { oatsG -= 10; }, () => { oatsG += 10; })) continue;
         if (pbTbsp > 0 && tryCalStep(() => { pbTbsp = 0; }, () => { pbTbsp = 0.5; })) continue;
         if (breadMeal4Slices > 0 && tryCalStep(() => { breadMeal4Slices = 0; }, () => { breadMeal4Slices = 1; })) continue;
         if (breadMeal2Slices > 0 && tryCalStep(() => { breadMeal2Slices = 0; }, () => { breadMeal2Slices = 1; })) continue;
@@ -487,16 +516,27 @@ export function generatePersonalizedDiet(
       if (calcTotals().protein < effectiveMin) {
         increaseProteinToward(effectiveMin, safeCalories + 45);
       }
-    } else if (safeCalories - after.calories > 50 && after.protein > effectiveMax - 1) {
-      reduceProteinBelow(Math.max(effectiveMin, effectiveMax - 6));
-      rebalanceCaloriesGuarded(35, true);
+    } else if (safeCalories - after.calories > 50 && after.protein > effectiveMax - 18) {
+      // Drop lean meat/secondary protein surplus proportionally to calorie gap so carbs can bring calories up.
+      // Allow dipping slightly below effectiveMin transiently during swap; rebalanceCaloriesGuarded + next loop restores >= effectiveMin.
+      const neededDrop = Math.min(45, Math.max(10, Math.ceil((safeCalories - after.calories) / 25)));
+      const swapFloor = Math.max(30, effectiveMin - 6);
+      const newCap = Math.max(swapFloor, after.protein - neededDrop);
+      reduceProteinBelow(newCap, true);
+      rebalanceCaloriesGuarded(35, false);
+      if (calcTotals().protein > effectiveMax) reduceProteinBelow(effectiveMax, true);
+      if (calcTotals().protein < effectiveMin) increaseProteinToward(effectiveMin, safeCalories + 45);
     }
   }
 
-  // Final safety check: guarantee plannedProtein <= effectiveMax and Meal-5 Chicken >= MIN_POST_CHICKEN
+  // Final safety check: guarantee plannedProtein <= effectiveMax, Meal-5 Chicken >= 60g, and condiment caps <= 1 tbsp
   if (chickenPostG < MIN_POST_CHICKEN) {
     chickenPostG = MIN_POST_CHICKEN;
   }
+  butterTbsp = Math.min(MAX_BUTTER_TBSP, butterTbsp);
+  oliveOilTbsp = Math.min(MAX_OIL_TBSP, oliveOilTbsp);
+  honeyTbsp = Math.min(MAX_HONEY_TBSP, honeyTbsp);
+
   if (calcTotals().protein > effectiveMax) {
     reduceProteinBelow(effectiveMax);
     rebalanceCaloriesGuarded(40, true);
@@ -529,6 +569,7 @@ export function generatePersonalizedDiet(
       timing: "Mid-Morning · Micronutrients & Light Fuel",
       items: [
         buildItem("vitamin_c_fruits", vitCFruitGrams),
+        ...(meal2AppleAmount > 0 ? [buildItem("apple", meal2AppleAmount)] : []),
         ...(breadMeal2Slices > 0 ? [buildItem("bread", breadMeal2Slices)] : []),
         ...(useTokDoiInMeal2 && tokDoiMeal2Grams > 0
           ? [
@@ -547,6 +588,7 @@ export function generatePersonalizedDiet(
       title: "Meal-3",
       subtitle: "Lunch",
       timing: "Midday · Balanced Main Meal",
+      supplementNote: "Optional: 1 Cod Liver Oil tablet with lunch",
       items: [
         ...(riceLunchG > 0 ? [buildItem("white_rice", riceLunchG)] : []),
         ...(chickenLunchG > 0 ? [buildItem("chicken_breast", chickenLunchG)] : []),
@@ -567,6 +609,7 @@ export function generatePersonalizedDiet(
       title: "Meal-4",
       subtitle: "Afternoon / Pre-Workout",
       timing: "Pre-Workout · Sustained Energy",
+      supplementNote: "Optional: 1 serving Pre-Workout supplement",
       items: [
         ...(breadMeal4Slices > 0 ? [buildItem("bread", breadMeal4Slices)] : []),
         ...(pbTbsp > 0 ? [buildItem("peanut_butter", pbTbsp)] : []),
@@ -584,8 +627,6 @@ export function generatePersonalizedDiet(
         buildItem("chicken_breast", chickenPostG, {
           note: "Optional: swap for 1 scoop Whey Protein (24g protein, 120 kcal) or Whole Eggs",
         }),
-        ...(tokDoiMeal5Grams > 0 ? [buildItem("tok_doi", tokDoiMeal5Grams)] : []),
-        ...(meal5FruitAmount > 0 ? [buildItem(meal5FruitId, meal5FruitAmount)] : []),
       ],
     },
     {
@@ -593,6 +634,7 @@ export function generatePersonalizedDiet(
       title: "Meal-6",
       subtitle: "Dinner & Bedtime",
       timing: "Evening · Slow-Digesting Recovery",
+      supplementNote: "Optional: 1 Zinc (20mg) tablet after dinner",
       items: [
         ...(riceDinnerG > 0 ? [buildItem("white_rice", riceDinnerG)] : []),
         ...(tilapiaG > 0 ? [buildItem("tilapia_fish", tilapiaG)] : []),
@@ -660,8 +702,6 @@ export function generatePersonalizedDiet(
       meal4FruitAmount,
       potatoG,
       chickenPostG,
-      tokDoiMeal5Grams,
-      meal5FruitAmount,
       riceDinnerG,
       tilapiaG,
       spinachGrams,
