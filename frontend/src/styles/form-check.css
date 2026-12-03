@@ -16,7 +16,7 @@
   background: #ffffff;
   border: 2px solid var(--blue);
   border-radius: 14px;
-  box-shadow: 0 0 22px rgba(0, 85, 255, 0.25), 0 6px 20px rgba(0, 85, 255, 0.1);
+  box-shadow: 0 0 22px rgba(16, 32, 58, 0.25), 0 6px 20px rgba(16, 32, 58, 0.1);
 }
 
 .fc-header h1 {
@@ -38,7 +38,7 @@
   flex-direction: column;
   align-items: center;
   min-width: 96px;
-  box-shadow: 0 0 16px rgba(0, 85, 255, 0.32);
+  box-shadow: 0 0 16px rgba(16, 32, 58, 0.32);
 }
 
 .fc-count-num {
@@ -61,13 +61,13 @@
   border: 2px solid var(--blue);
   border-radius: 14px;
   padding: 24px;
-  box-shadow: 0 0 20px rgba(0, 85, 255, 0.22), 0 6px 24px rgba(0, 85, 255, 0.08);
+  box-shadow: 0 0 20px rgba(16, 32, 58, 0.22), 0 6px 24px rgba(16, 32, 58, 0.08);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .fc-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 32px rgba(0, 85, 255, 0.45), 0 10px 32px rgba(0, 85, 255, 0.16);
+  box-shadow: 0 0 32px rgba(16, 32, 58, 0.45), 0 10px 32px rgba(16, 32, 58, 0.16);
 }
 
 .fc-card-head {
@@ -78,7 +78,7 @@
   gap: 10px;
   padding-bottom: 12px;
   margin-bottom: 16px;
-  border-bottom: 1.5px solid #d6e4ff;
+  border-bottom: 1.5px solid #c4d1e5;
 }
 
 .fc-card-head h2 {
@@ -138,21 +138,21 @@
   cursor: pointer;
   text-align: left;
   font: inherit;
-  box-shadow: 0 0 14px rgba(0, 85, 255, 0.18);
+  box-shadow: 0 0 14px rgba(16, 32, 58, 0.18);
   transition: all 0.16s ease;
 }
 
 .fc-part-btn:hover {
-  background: #e9f1ff;
-  box-shadow: 0 0 20px rgba(0, 85, 255, 0.35);
+  background: #e8eef7;
+  box-shadow: 0 0 20px rgba(16, 32, 58, 0.35);
   transform: translateY(-1px);
 }
 
 .fc-part-btn.active {
-  background: linear-gradient(135deg, #0055ff 0%, #003cd6 100%);
-  border-color: #0055ff;
+  background: linear-gradient(135deg, #162b4d 0%, #10203a 100%);
+  border-color: #162b4d;
   color: #ffffff;
-  box-shadow: 0 0 26px rgba(0, 85, 255, 0.6), 0 4px 16px rgba(0, 85, 255, 0.3);
+  box-shadow: 0 0 26px rgba(16, 32, 58, 0.6), 0 4px 16px rgba(16, 32, 58, 0.3);
 }
 
 .fc-part-title {
@@ -177,7 +177,7 @@
   color: var(--blue);
   border: 1.5px solid var(--blue);
   white-space: nowrap;
-  box-shadow: 0 0 8px rgba(0, 85, 255, 0.2);
+  box-shadow: 0 0 8px rgba(16, 32, 58, 0.2);
 }
 
 .fc-part-btn.active .fc-part-count {
@@ -211,21 +211,21 @@
   background: #ffffff;
   color: var(--blue);
   cursor: pointer;
-  box-shadow: 0 0 10px rgba(0, 85, 255, 0.16);
+  box-shadow: 0 0 10px rgba(16, 32, 58, 0.16);
   transition: all 0.15s ease;
 }
 
 .fc-chip-btn:hover {
-  background: #edf3ff;
+  background: #e8eef7;
   border-color: var(--blue);
-  box-shadow: 0 0 16px rgba(0, 85, 255, 0.35);
+  box-shadow: 0 0 16px rgba(16, 32, 58, 0.35);
 }
 
 .fc-chip-btn.active {
   background: var(--blue);
   border-color: var(--blue);
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(0, 85, 255, 0.55);
+  box-shadow: 0 0 18px rgba(16, 32, 58, 0.55);
 }
 
 .fc-search-box {
@@ -250,14 +250,14 @@
   padding: 10px 12px;
   background: #ffffff;
   color: var(--text);
-  box-shadow: 0 0 12px rgba(0, 85, 255, 0.2);
+  box-shadow: 0 0 12px rgba(16, 32, 58, 0.2);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .fc-card .fc-search-input:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(0, 85, 255, 0.25), 0 0 24px rgba(0, 85, 255, 0.5);
+  box-shadow: 0 0 0 3px rgba(16, 32, 58, 0.25), 0 0 24px rgba(16, 32, 58, 0.5);
 }
 
 .fc-search-clear {
@@ -271,14 +271,14 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 0 12px rgba(0, 85, 255, 0.22);
+  box-shadow: 0 0 12px rgba(16, 32, 58, 0.22);
   transition: all 0.15s ease;
 }
 
 .fc-search-clear:hover {
   background: var(--blue);
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(0, 85, 255, 0.5);
+  box-shadow: 0 0 18px rgba(16, 32, 58, 0.5);
 }
 
 .fc-search-status {
@@ -301,7 +301,7 @@
   padding: 10px 12px;
   background: #ffffff;
   color: var(--text);
-  box-shadow: 0 0 10px rgba(0, 85, 255, 0.16);
+  box-shadow: 0 0 10px rgba(16, 32, 58, 0.16);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -309,7 +309,7 @@
 .fc-card input[type="file"]:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(0, 85, 255, 0.25), 0 0 22px rgba(0, 85, 255, 0.45);
+  box-shadow: 0 0 0 3px rgba(16, 32, 58, 0.25), 0 0 22px rgba(16, 32, 58, 0.45);
 }
 
 .fc-cues-box {
@@ -320,7 +320,7 @@
   margin-bottom: 16px;
   font-size: 13.5px;
   color: var(--text);
-  box-shadow: 0 0 18px rgba(0, 85, 255, 0.25);
+  box-shadow: 0 0 18px rgba(16, 32, 58, 0.25);
 }
 
 .fc-cues-title {
@@ -345,25 +345,25 @@
   margin: 10px 0 14px;
   border-radius: 10px;
   border: 2px solid var(--blue);
-  box-shadow: 0 0 24px rgba(0, 85, 255, 0.35);
+  box-shadow: 0 0 24px rgba(16, 32, 58, 0.35);
 }
 
 .fc-btn {
-  background: linear-gradient(135deg, #0055ff 0%, #003cd6 100%);
+  background: linear-gradient(135deg, #162b4d 0%, #10203a 100%);
   color: #ffffff;
-  border: 2px solid #0055ff;
+  border: 2px solid #162b4d;
   border-radius: 9px;
   padding: 10px 22px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 0 22px rgba(0, 85, 255, 0.5), 0 4px 14px rgba(0, 85, 255, 0.25);
+  box-shadow: 0 0 22px rgba(16, 32, 58, 0.5), 0 4px 14px rgba(16, 32, 58, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .fc-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 0 32px rgba(0, 85, 255, 0.75), 0 6px 20px rgba(0, 85, 255, 0.35);
+  box-shadow: 0 0 32px rgba(16, 32, 58, 0.75), 0 6px 20px rgba(16, 32, 58, 0.35);
 }
 
 .fc-btn:disabled {
@@ -382,14 +382,14 @@
   border-radius: 12px;
   padding: 14px 18px;
   margin-bottom: 14px;
-  box-shadow: 0 0 22px rgba(0, 85, 255, 0.25);
+  box-shadow: 0 0 22px rgba(16, 32, 58, 0.25);
 }
 
 .fc-score-card .score-value {
   font-size: 40px;
   font-weight: 800;
   color: var(--blue);
-  text-shadow: 0 0 14px rgba(0, 85, 255, 0.35);
+  text-shadow: 0 0 14px rgba(16, 32, 58, 0.35);
 }
 
 .fc-score-card .verdict-good {
