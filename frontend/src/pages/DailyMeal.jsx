@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client.js";
 import {
+  DAILY_MEAL_STORAGE_PREFIX,
   FOOD_CATALOG,
   FOOD_CATEGORIES,
   MEAL_SLOTS,
@@ -24,7 +25,7 @@ function formatDateDisplay(dateStr) {
   return isToday ? `${formatted} (Today)` : formatted;
 }
 
-const STORAGE_KEY_PREFIX = "ai_trainer_daily_meals_v2_";
+const STORAGE_KEY_PREFIX = DAILY_MEAL_STORAGE_PREFIX;
 
 export default function DailyMeal() {
   const [selectedDate, setSelectedDate] = useState(today());
