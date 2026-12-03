@@ -336,3 +336,75 @@ export function getDefaultSampleMeals() {
     ],
   };
 }
+
+export const DAILY_MEAL_STORAGE_PREFIX = "ai_trainer_daily_meals_v2_";
+
+export function summarizeMeals(mealsObj) {
+  let calories = 0;
+  let protein = 0;
+  let itemCount = 0;
+  let activeMeals = 0;
+
+  if (!mealsObj || typeof mealsObj !== "object") {
+    return { calories: 0, protein: 0, itemCount: 0, activeMeals: 0 };
+  }
+
+  for (const slot of MEAL_SLOTS) {
+    const items = Array.isArray(mealsObj[slot.id]) ? mealsObj[slot.id] : [];
+    if (items.length > 0) activeMeals += 1;
+    for (const item of items) {
+      calories += Number(item.calories) || 0;
+      protein += Number(item.protein) || 0;
+      itemCount += 1;
+    }
+  }
+
+  return {
+    calories: Math.round(calories),
+    protein: Math.round(protein * 10) / 10,
+    itemCount,
+    activeMeals,
+  };
+}
+
+export function getMealsForDate(dateStr, todayStr) {
+  try {
+    const raw = localStorage.getItem(DAILY_MEAL_STORAGE_PREFIX + dateStr);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { meals: parsed, isLogged: true };
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+
+  if (dateStr === todayStr) {
+    return { meals: getDefaultSampleMeals(), isLogged: true };
+  }
+
+  return { meals: null, isLogged: false };
+}
+
+export function getLast7DaysNutrition(todayStr) {
+  const days = [];
+  const baseDate = new Date(todayStr + "T00:00:00");
+
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(baseDate);
+    d.setDate(d.getDate() - offset);
+    const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const weekday = d.toLocaleDateString(undefined, { weekday: "short" });
+    const { meals, isLogged } = getMealsForDate(iso, todayStr);
+    const summary = summarizeMeals(meals);
+    days.push({
+      date: iso,
+      shortDate: iso.slice(5),
+      weekday,
+      isToday: iso === todayStr,
+      isLogged: isLogged && summary.itemCount > 0,
+      ...summary,
+    });
+  }
+
+  return days;
+}
