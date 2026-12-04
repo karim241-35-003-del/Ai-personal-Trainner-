@@ -52,15 +52,28 @@ class PoseDetector:
         self._landmarker = vision.PoseLandmarker.create_from_options(options)
         self._lock = threading.Lock()
 
-    def detect_world_landmarks(self, mp_image: mp.Image) -> list[Any]:
-        """Detect pose_world_landmarks[0] safely or raise NoPersonFoundError."""
+    def detect_landmarks(self, mp_image: mp.Image) -> tuple[list[Any], list[dict[str, float]]]:
+        """Detect both 3D world landmarks and 2D normalized image landmarks."""
         with self._lock:
             result = self._landmarker.detect(mp_image)
         if not result.pose_world_landmarks:
             raise NoPersonFoundError(
                 "No person found in the photo. Use a full-body side photo with good light."
             )
-        return result.pose_world_landmarks[0]
+        landmarks_2d: list[dict[str, float]] = []
+        if result.pose_landmarks and result.pose_landmarks[0]:
+            for lm in result.pose_landmarks[0]:
+                landmarks_2d.append({
+                    "x": round(float(lm.x), 4),
+                    "y": round(float(lm.y), 4),
+                    "visibility": round(float(getattr(lm, "visibility", 1.0) or 0.0), 3),
+                })
+        return result.pose_world_landmarks[0], landmarks_2d
+
+    def detect_world_landmarks(self, mp_image: mp.Image) -> list[Any]:
+        """Detect pose_world_landmarks[0] safely or raise NoPersonFoundError."""
+        world_lms, _ = self.detect_landmarks(mp_image)
+        return world_lms
 
     def close(self) -> None:
         """Release underlying MediaPipe resources."""

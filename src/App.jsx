@@ -14,7 +14,7 @@ import Recommendations from "./pages/Recommendations.jsx";
 
 export default function App() {
   return (
-    <>
+    <div className="app-shell">
       <Navbar />
       <main className="container">
         <Routes>
@@ -32,6 +32,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </main>
-    </>
+    </div>
   );
 }

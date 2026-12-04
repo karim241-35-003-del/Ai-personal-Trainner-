@@ -99,6 +99,7 @@ def evaluate_pose(
     skipped: list[dict[str, str]] = []
 
     checks = ex_cfg.get("checks", [])
+    total_penalty = 0
     for check in checks:
         joint_names = check["joints"]
         body_part = check["body_part"]
@@ -118,9 +119,13 @@ def evaluate_pose(
         messages = check["messages"]
         if angle < low_bound:
             status = "low"
+            diff = low_bound - angle
+            total_penalty += min(75, max(10, round(diff * 1.4)))
             issues.append({"body_part": body_part, "message": messages["low"]})
         elif angle > high_bound:
             status = "high"
+            diff = angle - high_bound
+            total_penalty += min(75, max(10, round(diff * 1.4)))
             issues.append({"body_part": body_part, "message": messages["high"]})
         else:
             status = "ok"
@@ -129,6 +134,7 @@ def evaluate_pose(
         measurements.append(
             {
                 "check_id": check["id"],
+                "body_part": body_part,
                 "angle_deg": round(angle, 1),
                 "range": [low_bound, high_bound],
                 "status": status,
@@ -141,7 +147,7 @@ def evaluate_pose(
             "Could not see enough of your body to check your form. Try a clearer, full-body side photo."
         )
 
-    score = max(0, min(100, 100 - penalty * len(issues)))
+    score = max(0, min(100, 100 - total_penalty))
     return {
         "exercise_id": exercise_id,
         "exercise_name": resolved_name,

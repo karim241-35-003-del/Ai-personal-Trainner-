@@ -8,37 +8,36 @@ export default function Navbar() {
   const onLogout = () => { logout(); navigate("/login"); };
 
   return (
-    <>
+    <aside className="sidebar-nav" aria-label="Main navigation">
       {USE_MOCK && (
         <div className="demo-bar">
-          Demo mode: data is saved only in this browser (no backend connected).
+          Demo mode (no backend)
         </div>
       )}
-      <nav className="nav">
-        <NavLink to="/" className="brand" style={{ textDecoration: "none", color: "inherit", display: "flex", alignItems: "center", gap: 8 }}>
-          <span>💪 AI Personal Trainer</span>
-        </NavLink>
-        <div className="nav-links">
-          <NavLink to="/" end>Muscle Map</NavLink>
-          {user ? (
-            <>
-              <NavLink to="/dashboard">Dashboard</NavLink>
-              <NavLink to="/profile">Profile</NavLink>
-              <NavLink to="/exercises">Exercises</NavLink>
-              <NavLink to="/form-check">Form check</NavLink>
-              <NavLink to="/workouts">Workout log</NavLink>
-              <NavLink to="/progress">Progress</NavLink>
-              <NavLink to="/recommendations">Tips</NavLink>
-              <button className="link-btn" onClick={onLogout}>Logout ({user.name})</button>
-            </>
-          ) : (
-            <>
-              <NavLink to="/login">Login</NavLink>
-              <NavLink to="/register">Register</NavLink>
-            </>
-          )}
-        </div>
-      </nav>
-    </>
+      <NavLink to="/" className="brand">
+        <span>💪</span>
+        <span>AI Personal Trainer</span>
+      </NavLink>
+      <div className="nav-links">
+        <NavLink to="/" end>🗺️ Muscle Map</NavLink>
+        {user ? (
+          <>
+            <NavLink to="/dashboard">📊 Dashboard</NavLink>
+            <NavLink to="/profile">👤 Profile</NavLink>
+            <NavLink to="/exercises">🏋️ Exercises</NavLink>
+            <NavLink to="/form-check">📸 Form check</NavLink>
+            <NavLink to="/workouts">📝 Workout log</NavLink>
+            <NavLink to="/progress">📈 Progress</NavLink>
+            <NavLink to="/recommendations">💡 Tips</NavLink>
+            <button className="link-btn logout-btn" onClick={onLogout}>🚪 Logout ({user.name})</button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/login">🔑 Login</NavLink>
+            <NavLink to="/register">✨ Register</NavLink>
+          </>
+        )}
+      </div>
+    </aside>
   );
 }

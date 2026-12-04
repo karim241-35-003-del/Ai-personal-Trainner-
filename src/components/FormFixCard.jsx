@@ -5,32 +5,47 @@
  * directional action badges, and real-world trainer cues.
  */
 
-// Helper to categorize the issue and provide intuitive visual cues
+// Helper to categorize the issue and provide intuitive visual cues per exercise & body part
 function getIssueVisualProfile(issue, exerciseId = "") {
   const text = `${issue.body_part || ""} ${issue.message || ""}`.toLowerCase();
   const ex = (exerciseId || "").toLowerCase();
 
-  // 1. Curls (Biceps / Arms)
-  if (ex.includes("curl") || text.includes("bicep") || text.includes("elbow pinned")) {
+  // 1. Specific Body-Part Priority: Hips / Core / Lower Back sagging
+  if (text.includes("hip") || text.includes("sag") || text.includes("pike") || text.includes("body line")) {
+    return {
+      type: "core_alignment",
+      icon: "📏",
+      partLabel: issue.body_part || "Core & Hip Alignment",
+      actionBadge: "⬆️ Brace Core & Level Hips",
+      targetLabel: "Straight line from head to heels",
+      mistakeLabel: text.includes("pike") ? "Hips piked too high" : "Hips sagging toward the floor",
+      coachCue: "Squeeze your glutes and brace your abs like you are about to take a light punch. Keep your ribs tucked down.",
+      primaryMuscles: "Core, Glutes & Lower Back",
+      quickTip: "Record from the side to verify your ears, shoulders, hips, and ankles form one straight line.",
+    };
+  }
+
+  // 2. Curls (Biceps / Arms)
+  if (ex.includes("curl")) {
     return {
       type: "bicep_curl",
       icon: "💪",
-      partLabel: "Elbow & Torso Stability",
+      partLabel: issue.body_part || "Elbow & Torso Stability",
       actionBadge: "🔒 Pin Elbows & Stop Swinging",
       targetLabel: "Elbows locked at sides, zero body swing",
-      mistakeLabel: "Swinging torso to heave the weight up",
+      mistakeLabel: "Swinging torso or elbows drifting forward",
       coachCue: "Glue your elbows to your ribcage. Imagine leaning against a wall — only your forearms should move up and down.",
       primaryMuscles: "Biceps & Forearms",
       quickTip: "Lower the weight with a slow 2-second negative; don't let gravity drop it.",
     };
   }
 
-  // 2. Rows & Pull-ups (Back & Lats)
+  // 3. Rows & Pull-ups (Back & Lats)
   if (ex.includes("row") || ex.includes("pull") || text.includes("lats") || text.includes("shoulder blade")) {
     return {
       type: "back_row",
       icon: "🚣",
-      partLabel: "Spine & Shoulder Blades",
+      partLabel: issue.body_part || "Spine & Shoulder Blades",
       actionBadge: "🎯 Drive Elbows Back & Retract",
       targetLabel: "Chest proud, shoulder blades pinched",
       mistakeLabel: "Rounding upper back and shrugging shoulders",
@@ -40,28 +55,28 @@ function getIssueVisualProfile(issue, exerciseId = "") {
     };
   }
 
-  // 3. Overhead Presses & Shoulder Raises
-  if (ex.includes("shoulder") || ex.includes("raise") || ex.includes("overhead") || text.includes("shoulder")) {
+  // 4. Overhead Presses & Shoulder Raises
+  if (ex.includes("shoulder") || ex.includes("raise") || ex.includes("overhead")) {
     return {
       type: "shoulder_press",
       icon: "🏋️",
-      partLabel: "Overhead Alignment & Core",
+      partLabel: issue.body_part || "Overhead Alignment & Core",
       actionBadge: "🔒 Lock Ribs Down, Neutral Spine",
       targetLabel: "Straight overhead line, neutral lower back",
       mistakeLabel: "Over-arching lower back to push overhead",
-      coachCue: "Pull your ribs down toward your hips and brace your abs like you are in a plank. Press the weight directly overhead, not forward.",
+      coachCue: "Pull your ribs down toward your hips and brace your abs. Press the weight directly overhead, not forward.",
       primaryMuscles: "Deltoids & Upper Traps",
       quickTip: "Control the weight down to ear level before pressing again.",
     };
   }
 
-  // 4. Squats, Leg Press, V-Squat (Legs & Depth)
-  if (ex.includes("squat") || ex.includes("leg") || ex.includes("adductor") || ex.includes("calf") || text.includes("knee") || text.includes("depth") || text.includes("squat")) {
-    const isTooDeep = text.includes("deep") && text.includes("tightly");
+  // 5. Squats, Leg Press, V-Squat (Legs & Depth)
+  if (ex.includes("squat") || ex.includes("leg") || ex.includes("adductor") || ex.includes("calf") || text.includes("knee") || text.includes("depth")) {
+    const isTooDeep = text.includes("deep") || text.includes("tightly");
     return {
       type: "squat_depth",
       icon: "🦵",
-      partLabel: "Knees & Squat Depth",
+      partLabel: issue.body_part || "Knees & Squat Depth",
       actionBadge: isTooDeep ? "⏸️ Control the Bottom" : "⬇️ Sit Back & Deeper",
       targetLabel: "Thighs parallel to the floor",
       mistakeLabel: isTooDeep ? "Over-compressing knees at the bottom" : "Stopping too high above parallel",
