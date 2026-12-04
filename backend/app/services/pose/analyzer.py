@@ -48,10 +48,16 @@ def analyze_photo_file(
 ) -> dict[str, Any]:
     """Run Steps 1-6 of the MediaPipe pose pipeline on an image file."""
     mp_image = prepare_mp_image(image_path)
-    world_landmarks = detector.detect_world_landmarks(mp_image)
-    return evaluate_pose(
+    landmarks_2d: list[dict[str, float]] = []
+    if hasattr(detector, "detect_landmarks"):
+        world_landmarks, landmarks_2d = detector.detect_landmarks(mp_image)
+    else:
+        world_landmarks = detector.detect_world_landmarks(mp_image)
+    result = evaluate_pose(
         world_landmarks=world_landmarks,
         exercise_id=exercise_id,
         exercise_name=exercise_name,
         thresholds=thresholds,
     )
+    result["landmarks_2d"] = landmarks_2d
+    return result

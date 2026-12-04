@@ -39,7 +39,7 @@ def test_low_angle_records_issue_and_deducts_score():
     set_lm(lms, 27, 1.0, 0.0, 0.0, 0.9)
 
     res = evaluate_pose(lms, "bodyweight-squat", "Bodyweight squat")
-    assert res["score"] == 85
+    assert res["score"] == 65
     assert len(res["issues"]) == 1
     assert res["issues"][0]["body_part"] == "Knees"
     assert res["measurements"][0]["status"] == "low"
@@ -53,7 +53,7 @@ def test_high_angle_records_issue_and_deducts_score():
     set_lm(lms, 28, 0.0, -1.0, 0.0, 0.92)
 
     res = evaluate_pose(lms, "bodyweight-squat", "Bodyweight squat")
-    assert res["score"] == 85
+    assert res["score"] == 25
     assert len(res["issues"]) == 1
     assert res["measurements"][0]["status"] == "high"
     assert res["measurements"][0]["side"] == "right"

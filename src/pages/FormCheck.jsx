@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, USE_MOCK } from "../api/client.js";
 import { PHOTO_MAX_MB } from "../constants.js";
 import FormFixCard from "../components/FormFixCard.jsx";
+import PoseComparisonView from "../components/PoseComparisonView.jsx";
 import "../styles/trainer-pages.css";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png"]);
@@ -28,7 +29,32 @@ export default function FormCheck() {
 
   useEffect(() => {
     api.getExercises()
-      .then((list) => { setExercises(list); if (list[0]) setExerciseId(list[0].id); })
+      .then((list) => {
+        // Deduplicate by normalized name, preferring canonical/shorter IDs
+        const byName = new Map();
+        for (const ex of list || []) {
+          const key = (ex.name || "").trim().toLowerCase();
+          if (!key) continue;
+          const existing = byName.get(key);
+          if (!existing || (ex.id || "").length < (existing.id || "").length) {
+            byName.set(key, ex);
+          }
+        }
+        const categoryRank = (ex) => {
+          const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
+          if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return 2; // Gym
+          if (ex.location === "home" || eq.includes("dumbbell")) return 1; // Home
+          return 0; // Bodyweight
+        };
+        const deduped = [...byName.values()].sort((a, b) => {
+          const ra = categoryRank(a);
+          const rb = categoryRank(b);
+          if (ra !== rb) return ra - rb;
+          return (a.name || "").localeCompare(b.name || "");
+        });
+        setExercises(deduped);
+        if (deduped[0]) setExerciseId(deduped[0].id);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -129,7 +155,25 @@ export default function FormCheck() {
           <form className="card" onSubmit={onSubmit} noValidate>
             <label>Exercise
               <select value={exerciseId} onChange={onExerciseChange}>
-                {exercises.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {(() => {
+                  const getCat = (ex) => {
+                    const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
+                    if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return "Gym";
+                    if (ex.location === "home" || eq.includes("dumbbell")) return "Home";
+                    return "Bodyweight";
+                  };
+                  return ["Bodyweight", "Home", "Gym"].map((group) => {
+                    const items = exercises.filter((ex) => getCat(ex) === group);
+                    if (items.length === 0) return null;
+                    return (
+                      <optgroup key={group} label={group}>
+                        {items.map((x) => (
+                          <option key={x.id} value={x.id}>{x.name}</option>
+                        ))}
+                      </optgroup>
+                    );
+                  });
+                })()}
               </select>
             </label>
             <label>Photo (JPG or PNG, up to {PHOTO_MAX_MB} MB)
@@ -158,6 +202,8 @@ export default function FormCheck() {
             <span className="muted">out of 100</span>
             <span className={verdict.cls}>{verdict.text}</span>
           </div>
+
+          <PoseComparisonView preview={preview} result={result} />
 
           {result.good_points?.length > 0 && (
             <>
