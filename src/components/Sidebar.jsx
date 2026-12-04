@@ -146,12 +146,48 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
               </NavLink>
 
               <NavLink
-                to="/diet-plan"
+                to="/form-check"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="exercises" /></span>
+                <span>Form Check</span>
+              </NavLink>
+
+              <NavLink
+                to="/workouts"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
+                <span>Workout Log</span>
+              </NavLink>
+
+              <NavLink
+                to="/progress"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
+                <span>Progress</span>
+              </NavLink>
+
+              <NavLink
+                to="/recommendations"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="muscle" /></span>
+                <span>Tips</span>
+              </NavLink>
+
+              <NavLink
+                to="/daily-meal"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
                 <span className="sidebar-icon"><NavIcon name="diet" /></span>
-                <span>Diet Plan</span>
+                <span>Daily Meal</span>
               </NavLink>
             </>
           ) : (
