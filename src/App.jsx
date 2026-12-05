@@ -14,6 +14,7 @@ import WorkoutLog from "./pages/WorkoutLog.jsx";
 import Progress from "./pages/Progress.jsx";
 import Recommendations from "./pages/Recommendations.jsx";
 import DailyMeal from "./pages/DailyMeal.jsx";
+import DietPlan from "./pages/DietPlan.jsx";
 import "./styles/layout.css";
 
 export default function App() {
@@ -87,6 +88,7 @@ export default function App() {
               <Route path="/progress" element={<ProtectedRoute><Progress /></ProtectedRoute>} />
               <Route path="/recommendations" element={<ProtectedRoute><Recommendations /></ProtectedRoute>} />
               <Route path="/daily-meal" element={<ProtectedRoute><DailyMeal /></ProtectedRoute>} />
+              <Route path="/diet-plan" element={<ProtectedRoute><DietPlan /></ProtectedRoute>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

@@ -189,6 +189,15 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
                 <span className="sidebar-icon"><NavIcon name="diet" /></span>
                 <span>Daily Meal</span>
               </NavLink>
+
+              <NavLink
+                to="/diet-plan"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="diet" /></span>
+                <span>Diet Plan</span>
+              </NavLink>
             </>
           ) : (
             <>
