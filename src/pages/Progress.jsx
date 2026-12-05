@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import { WEIGHT_LIMITS } from "../constants.js";
+import { getLast7DaysNutrition } from "../data/foodCatalog.js";
 import "../styles/progress-pages.css";
 
 // Today's date as YYYY-MM-DD in the user's own timezone (not UTC).
@@ -72,14 +73,14 @@ function WeightChart({ points, height, hoveredId, onHover }) {
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Body weight over time">
       <defs>
         <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0055ff" stopOpacity="0.25" />
-          <stop offset="100%" stopColor="#0055ff" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#162b4d" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#162b4d" stopOpacity="0.02" />
         </linearGradient>
         <filter id="weightLineShadow" x="-10%" y="-15%" width="120%" height="140%">
-          <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#0055ff" floodOpacity="0.4" />
+          <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#10203a" floodOpacity="0.32" />
         </filter>
         <filter id="weightTooltipShadow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="4" stdDeviation="5" floodColor="#0055ff" floodOpacity="0.32" />
+          <feDropShadow dx="0" dy="4" stdDeviation="5" floodColor="#10203a" floodOpacity="0.28" />
         </filter>
       </defs>
 
@@ -137,7 +138,7 @@ function WeightChart({ points, height, hoveredId, onHover }) {
                 cy={cy}
                 r={9}
                 fill="none"
-                stroke="#0055ff"
+                stroke="#162b4d"
                 strokeWidth="2"
                 strokeOpacity="0.65"
               />
@@ -176,7 +177,7 @@ function WeightChart({ points, height, hoveredId, onHover }) {
               y1={cy}
               x2={onRight ? tipX : tipX + tipW}
               y2={cy}
-              stroke="#0055ff"
+              stroke="#162b4d"
               strokeWidth="1.5"
               strokeDasharray="2 2"
               strokeOpacity="0.75"
@@ -189,7 +190,7 @@ function WeightChart({ points, height, hoveredId, onHover }) {
               height={tipH}
               rx={8}
               fill="#ffffff"
-              stroke="#0055ff"
+              stroke="#162b4d"
               strokeWidth="2"
               filter="url(#weightTooltipShadow)"
             />
@@ -197,19 +198,19 @@ function WeightChart({ points, height, hoveredId, onHover }) {
             <text
               x={tipX + 10}
               y={tipY + 18}
-              style={{ fontSize: "12px", fontWeight: "700", fill: "#003cd6" }}
+              style={{ fontSize: "12px", fontWeight: "700", fill: "#10203a" }}
             >
               {activePoint.weight_kg} kg
-              <tspan style={{ fill: "#5f6673", fontSize: "10px", fontWeight: "500" }}> • {activePoint.date}</tspan>
+              <tspan style={{ fill: "#556278", fontSize: "10px", fontWeight: "500" }}> • {activePoint.date}</tspan>
             </text>
             {/* BMI value and category */}
             {activeBMI ? (
               <text
                 x={tipX + 10}
                 y={tipY + 34}
-                style={{ fontSize: "11px", fontWeight: "600", fill: "#0055ff" }}
+                style={{ fontSize: "11px", fontWeight: "600", fill: "#162b4d" }}
               >
-                BMI: <tspan style={{ fontWeight: "700", fill: "#003cd6" }}>{activeBMI.value}</tspan>
+                BMI: <tspan style={{ fontWeight: "700", fill: "#10203a" }}>{activeBMI.value}</tspan>
                 <tspan
                   style={{
                     fill:
@@ -246,6 +247,9 @@ export default function Progress() {
   const [weights, setWeights] = useState([]);
   const [workouts, setWorkouts] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [nutrition7Days, setNutrition7Days] = useState(() => getLast7DaysNutrition(today()));
+  const [hoveredNutDate, setHoveredNutDate] = useState(null);
   const [date, setDate] = useState(today());
   const [kg, setKg] = useState("");
   const [hoveredPoint, setHoveredPoint] = useState(null);
@@ -255,14 +259,30 @@ export default function Progress() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.listWeights(), api.listWorkouts(), api.getProfile()])
-      .then(([w, logs, p]) => {
+    Promise.all([
+      api.listWeights(),
+      api.listWorkouts(),
+      api.getProfile(),
+      api.getNutritionPlan().catch(() => null),
+    ])
+      .then(([w, logs, p, n]) => {
         setWeights(w);
         setWorkouts(logs);
         setProfile(p);
+        setPlan(n);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const syncNutrition = () => setNutrition7Days(getLast7DaysNutrition(today()));
+    window.addEventListener("focus", syncNutrition);
+    window.addEventListener("storage", syncNutrition);
+    return () => {
+      window.removeEventListener("focus", syncNutrition);
+      window.removeEventListener("storage", syncNutrition);
+    };
   }, []);
 
   const byDate = useMemo(() => [...weights].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), [weights]);
@@ -299,6 +319,34 @@ export default function Progress() {
   const previewBMI = kg && !Number.isNaN(Number(kg)) && Number(kg) > 0
     ? computeBMI(kg, profile?.height)
     : null;
+
+  const nutritionStats = useMemo(() => {
+    const logged = nutrition7Days.filter((d) => d.isLogged);
+    const totalCal = logged.reduce((s, d) => s + d.calories, 0);
+    const totalProt = logged.reduce((s, d) => s + d.protein, 0);
+    const count = logged.length;
+    const avgCal = count ? Math.round(totalCal / count) : 0;
+    const avgProt = count ? Math.round((totalProt / count) * 10) / 10 : 0;
+    const calTarget = plan?.daily_calorie_target || 2200;
+    const protTargetMax = plan?.protein_max_g || (profile?.weight ? Math.round(Number(profile.weight) * 2) : 140);
+    const protTargetMin = plan?.protein_min_g || (profile?.weight ? Math.round(Number(profile.weight) * 1.5) : 105);
+    const maxCal = Math.max(calTarget, ...nutrition7Days.map((d) => d.calories), 100);
+    const maxProt = Math.max(protTargetMax, ...nutrition7Days.map((d) => d.protein), 10);
+    const activeDay =
+      nutrition7Days.find((d) => d.date === hoveredNutDate) ||
+      nutrition7Days[nutrition7Days.length - 1];
+    return {
+      loggedCount: count,
+      avgCal,
+      avgProt,
+      calTarget,
+      protTargetMin,
+      protTargetMax,
+      maxCal,
+      maxProt,
+      activeDay,
+    };
+  }, [nutrition7Days, hoveredNutDate, plan, profile]);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -507,6 +555,114 @@ export default function Progress() {
           </div>
         )}
         <p className="muted" style={{ marginBottom: 0 }}>Bars show the week starting on that date (month-day).</p>
+      </div>
+
+      {/* Bottom Chart: Last 7 Days Calories & Protein from Daily Meal */}
+      <div className="pg-card">
+        <div className="pg-card-head">
+          <h2>Daily meal nutrition (last 7 days)</h2>
+          <Link className="rc-action-link" to="/daily-meal">Open Daily Meal →</Link>
+        </div>
+
+        <div className="pg-nutrition-summary">
+          <div className="pg-nut-stat">
+            <span className="pg-nut-lbl">Days Logged (7d)</span>
+            <span className="pg-nut-val">{nutritionStats.loggedCount} / 7 days</span>
+          </div>
+          <div className="pg-nut-stat">
+            <span className="pg-nut-lbl">Avg Calories / Day</span>
+            <span className="pg-nut-val">{nutritionStats.avgCal.toLocaleString()} kcal</span>
+          </div>
+          <div className="pg-nut-stat">
+            <span className="pg-nut-lbl">Avg Protein / Day</span>
+            <span className="pg-nut-val">{nutritionStats.avgProt} gm</span>
+          </div>
+          <div className="pg-nut-stat">
+            <span className="pg-nut-lbl">Profile Target</span>
+            <span className="pg-nut-val">
+              {nutritionStats.calTarget.toLocaleString()} kcal •{" "}
+              {nutritionStats.protTargetMin === nutritionStats.protTargetMax
+                ? `${nutritionStats.protTargetMin}g`
+                : `${nutritionStats.protTargetMin}–${nutritionStats.protTargetMax}g`}
+            </span>
+          </div>
+        </div>
+
+        <div className="pg-bars-box">
+          <div className="pg-legend-row">
+            <div className="pg-legend">
+              <span className="pg-legend-item">
+                <span className="pg-legend-swatch cal" />
+                Calories (kcal)
+              </span>
+              <span className="pg-legend-item">
+                <span className="pg-legend-swatch prot" />
+                Protein (gm)
+              </span>
+            </div>
+
+            {nutritionStats.activeDay && (
+              <span className="pg-hover-pill">
+                {nutritionStats.activeDay.weekday} ({nutritionStats.activeDay.shortDate}):{" "}
+                {nutritionStats.activeDay.calories.toLocaleString()} kcal • {nutritionStats.activeDay.protein} gm protein
+              </span>
+            )}
+          </div>
+
+          <div className="nutrition-bars" role="img" aria-label="Last 7 days calories and protein intake from Daily Meal">
+            {nutrition7Days.map((day) => {
+              const calHeight = day.calories === 0
+                ? 5
+                : Math.max(14, Math.round((day.calories / nutritionStats.maxCal) * 124));
+              const protHeight = day.protein === 0
+                ? 5
+                : Math.max(14, Math.round((day.protein / nutritionStats.maxProt) * 124));
+              const isSelected = hoveredNutDate === day.date;
+
+              return (
+                <div
+                  key={day.date}
+                  className={`nutrition-bar-col${day.isToday ? " is-today" : ""}${isSelected ? " active" : ""}`}
+                  onMouseEnter={() => setHoveredNutDate(day.date)}
+                  onMouseLeave={() => setHoveredNutDate(null)}
+                  onClick={() => setHoveredNutDate(day.date)}
+                  title={`${day.date}: ${day.calories} kcal, ${day.protein}g protein (${day.activeMeals} meals)`}
+                >
+                  <div className="nutrition-vals">
+                    {day.calories > 0 || day.protein > 0 ? (
+                      <>
+                        <span className="nutrition-val-cal">{day.calories}</span>
+                        <span className="nutrition-val-prot">{day.protein}g</span>
+                      </>
+                    ) : (
+                      <span className="nutrition-val-zero">0</span>
+                    )}
+                  </div>
+
+                  <div className="nutrition-bar-area">
+                    <div
+                      className={`nutrition-bar cal${day.calories === 0 ? " empty-bar" : ""}`}
+                      style={{ height: `${calHeight}px` }}
+                    />
+                    <div
+                      className={`nutrition-bar prot${day.protein === 0 ? " empty-bar" : ""}`}
+                      style={{ height: `${protHeight}px` }}
+                    />
+                  </div>
+
+                  <div className="nutrition-day-lbl">
+                    <span className="nutrition-weekday">{day.isToday ? "Today" : day.weekday}</span>
+                    <span className="nutrition-date">{day.shortDate}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Paired bars show daily Calories (left, navy) and Protein in gm (right, steel blue) recorded in Daily Meal over the last 7 days.
+        </p>
       </div>
     </div>
   );

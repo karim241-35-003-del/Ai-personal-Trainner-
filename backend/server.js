@@ -253,6 +253,7 @@ app.get("/api/exercises", requireAuth, async (req, res) => {
   const { data, error } = await req.userSupabase
     .from("exercises")
     .select("*")
+    .order("sort_order", { ascending: true, nullsFirst: false })
     .order("name", { ascending: true });
 
   if (error) {
