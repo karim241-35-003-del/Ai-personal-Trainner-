@@ -81,7 +81,8 @@
 /* Segmented Pill Toggles (Gender, Units, Goal, etc.) */
 .segmented-pill-container {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 4px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -93,7 +94,11 @@
   background: transparent;
   border: 0;
   border-radius: 9px;
-  padding: 10px 14px;
+  padding: 10px 8px;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
   font-size: 14px;
   font-weight: 600;
   color: #334155;
