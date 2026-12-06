@@ -144,19 +144,26 @@
 }
 
 .dm-macro-pill {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1.5px solid var(--blue);
+  border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: var(--blue);
-  box-shadow: 0 0 8px rgba(16, 32, 58, 0.18);
+  color: #334155;
+  white-space: nowrap;
 }
 
 .dm-macro-pill.protein {
-  border-color: #162b4d;
-  color: #10203a;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.dm-macro-pill.calories {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
 }
 
 .dm-macro-pill.carbs {
@@ -321,8 +328,18 @@
 
 .dm-preview-info {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+}
+
+.dm-preview-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
 }
 
 .dm-preview-label {
@@ -361,14 +378,14 @@
   cursor: not-allowed;
 }
 
-/* Meals Grid (Meal 1 to 6) */
+/* Meals Grid (Meal 1 to 6 — aligned with Diet Plan meal cards) */
 .dm-meals-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 860px) {
   .dm-meals-grid {
     grid-template-columns: 1fr;
   }
@@ -376,60 +393,60 @@
 
 .dm-meal-card {
   background: #ffffff;
-  border: 2px solid var(--blue);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 0 22px rgba(16, 32, 58, 0.22);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .dm-meal-card:hover {
-  box-shadow: 0 0 28px rgba(16, 32, 58, 0.45), 0 8px 22px rgba(16, 32, 58, 0.16);
+  border-color: #bfdbfe;
+  box-shadow: 0 8px 24px rgba(16, 32, 58, 0.1);
 }
 
 .dm-meal-head {
+  background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 100%);
+  border-bottom: 1px solid #e2e8f0;
+  padding: 14px 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 2px solid var(--line);
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .dm-meal-title-wrap {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .dm-meal-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 800;
-  color: var(--blue-dark);
+  color: #0f172a;
 }
 
 .dm-meal-time {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--muted);
+  color: #64748b;
 }
 
-.dm-meal-cals-badge {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--blue);
-  background: #ffffff;
-  border: 1.5px solid var(--blue);
-  border-radius: 999px;
-  padding: 3px 12px;
-  box-shadow: 0 0 10px rgba(16, 32, 58, 0.22);
+.dm-meal-subtotal-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 /* Meal Food Items List */
 .dm-items-list {
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -440,47 +457,61 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  background: #ffffff;
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fafcff;
+  border: 1px solid #f1f5f9;
+  border-radius: 12px;
   transition: all 0.15s ease;
 }
 
 .dm-item-row:hover {
-  border-color: var(--blue);
-  box-shadow: 0 0 12px rgba(16, 32, 58, 0.25);
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.dm-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dm-item-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
 }
 
 .dm-item-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .dm-item-name {
   font-size: 14px;
   font-weight: 700;
-  color: var(--text);
+  color: #0f172a;
 }
 
 .dm-item-meta {
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
+  color: #64748b;
 }
 
 .dm-item-cals-group {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.dm-item-cals {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--blue);
-  white-space: nowrap;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .dm-item-del-btn {
@@ -498,6 +529,7 @@
   cursor: pointer;
   line-height: 1;
   transition: all 0.15s ease;
+  margin-left: 2px;
 }
 
 .dm-item-del-btn:hover {
@@ -520,8 +552,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: auto;
+  padding: 10px 18px 14px;
   border-top: 1px dashed var(--line);
 }
 

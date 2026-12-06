@@ -1,5 +1,33 @@
+import { FOOD_MAP as NUTRITION_FOOD_MAP, createFoodFallbackSvg } from "./foodNutrition.js";
+
+export { createFoodFallbackSvg };
+
+const NUTRITION_ID_BY_CATALOG_ID = {
+  "rolled-oats": "rolled_oats",
+  "cooked-white-rice": "white_rice",
+  "cooked-chicken-breast": "chicken_breast",
+  "cooked-tilapia-fish": "tilapia_fish",
+  "boiled-potato": "boiled_potato",
+  "boiled-chickpeas": "boiled_chola",
+  "plain-yogurt": "tok_doi",
+  "mixed-green-salad": "green_salad",
+  spinach: "spinach",
+  "seasonal-vitamin-c-fruits": "vitamin_c_fruits",
+  "whole-milk": "whole_milk",
+  almonds: "almonds",
+  "whole-egg": "whole_egg",
+  bread: "bread",
+  "peanut-butter": "peanut_butter",
+  honey: "honey",
+  butter: "butter",
+  "olive-oil": "olive_oil",
+  "medium-apple": "apple",
+  "medium-banana": "banana",
+  "whey-protein": "whey_protein",
+};
+
 // Curated 20-item food database with exact serving sizes, protein (gm), and calories (kcal).
-export const FOOD_CATALOG = [
+const RAW_FOOD_CATALOG = [
   {
     id: "rolled-oats",
     name: "Rolled Oats",
@@ -262,6 +290,33 @@ export const FOOD_CATALOG = [
   },
 ];
 
+export const FOOD_CATALOG = RAW_FOOD_CATALOG.map((item) => {
+  const nutrition = NUTRITION_FOOD_MAP[NUTRITION_ID_BY_CATALOG_ID[item.id]];
+  return {
+    ...item,
+    image: nutrition?.image || "",
+    fallbackEmoji: nutrition?.fallbackEmoji || "🍽️",
+    fallbackBg: nutrition?.fallbackBg || "#f1f5f9",
+  };
+});
+
+export function getFoodMedia(foodId, name = "") {
+  const normalizedName = String(name || "").trim().toLowerCase();
+  const byCatalogId = FOOD_CATALOG.find((f) => f.id === foodId);
+  const byNutritionId =
+    NUTRITION_FOOD_MAP[foodId] || NUTRITION_FOOD_MAP[NUTRITION_ID_BY_CATALOG_ID[foodId]];
+  const byName = normalizedName
+    ? FOOD_CATALOG.find((f) => f.name.toLowerCase() === normalizedName) ||
+      Object.values(NUTRITION_FOOD_MAP).find((f) => f.name.toLowerCase() === normalizedName)
+    : null;
+  const match = byCatalogId || byNutritionId || byName;
+  return {
+    image: match?.image || "",
+    fallbackEmoji: match?.fallbackEmoji || "🍽️",
+    fallbackBg: match?.fallbackBg || "#f1f5f9",
+  };
+}
+
 export const FOOD_CATEGORIES = [
   "All",
   "Protein & Dairy",
@@ -301,6 +356,9 @@ function makeSampleItem(idSuffix, foodId, amount) {
     unit: food.unit,
     calories,
     protein,
+    image: food.image,
+    fallbackEmoji: food.fallbackEmoji,
+    fallbackBg: food.fallbackBg,
   };
 }
 
@@ -407,4 +465,90 @@ export function getLast7DaysNutrition(todayStr) {
   }
 
   return days;
+}
+
+export function buildDailyMealTips(todayMeal, nutrition7Days, plan, profile) {
+  if (!plan && !profile) return [];
+
+  const calTarget = plan?.daily_calorie_target || 2200;
+  const w = Number(profile?.weight) || 70;
+  const active = profile?.activity !== "sedentary";
+  const protMin = plan?.protein_min_g ?? Math.round(w * (active ? 1.5 : 1));
+  const protMax = plan?.protein_max_g ?? Math.round(w * (active ? 2 : 1));
+  const proteinRange = protMin === protMax ? `${protMin}g` : `${protMin}–${protMax}g`;
+
+  const calToday = todayMeal?.calories || 0;
+  const protToday = todayMeal?.protein || 0;
+  const calDiff = calTarget - calToday;
+  const loggedDays = (nutrition7Days || []).filter((d) => d.isLogged);
+  const avgCal = loggedDays.length
+    ? Math.round(loggedDays.reduce((s, d) => s + d.calories, 0) / loggedDays.length)
+    : 0;
+
+  const tips = [];
+
+  if (calToday === 0) {
+    tips.push({
+      id: "daily-meal-calories",
+      category: "nutrition",
+      title: `Daily Meal: Log your meals toward ${calTarget} kcal target`,
+      detail: `No foods are logged in Daily Meal for today yet. Start filling Meal 1–6 toward your ${calTarget} kcal target using staples like Rolled Oats (389 kcal/100g), Whole Eggs (72 kcal each), Cooked White Rice (130 kcal/100g), and Cooked Chicken Breast (165 kcal/100g).`,
+      reason: `Today's Daily Meal shows 0 kcal against your ${calTarget} kcal profile target.`,
+    });
+  } else if (calDiff > 250) {
+    tips.push({
+      id: "daily-meal-calories",
+      category: "nutrition",
+      title: `Daily Meal: ${calDiff} kcal remaining to hit today's calorie target`,
+      detail: `You've logged ${calToday} kcal today (${avgCal > 0 ? `7-day avg: ${avgCal} kcal/day` : "today"}) against your ${calTarget} kcal target. To close the ${calDiff} kcal gap cleanly, add energy-rich Daily Meal items like Rolled Oats (389 kcal/100g), Cooked White Rice (130 kcal/100g), Peanut Butter (94 kcal/tbsp), Almonds (104 kcal/15 pcs), or a Medium Banana (105 kcal).`,
+      reason: `Daily Meal intake (${calToday} kcal) is ${calDiff} kcal below your ${calTarget} kcal target.`,
+    });
+  } else if (calDiff < -150) {
+    const over = Math.abs(calDiff);
+    tips.push({
+      id: "daily-meal-calories",
+      category: "nutrition",
+      title: `Daily Meal: ${over} kcal over your daily calorie target`,
+      detail: `Today's logged meals total ${calToday} kcal (${over} kcal above your ${calTarget} kcal target). For lighter volume on upcoming meals, swap toward Mixed Green Salad (20 kcal/100g), Spinach (23 kcal/100g), Boiled Potato (87 kcal/100g), and lean Cooked Tilapia Fish (128 kcal/100g) while moderating Butter, Honey, or Olive Oil portions.`,
+      reason: `Daily Meal intake (${calToday} kcal) exceeds your ${calTarget} kcal profile target.`,
+    });
+  } else {
+    tips.push({
+      id: "daily-meal-calories",
+      category: "nutrition",
+      title: `Daily Meal calories are right on target (${calToday} / ${calTarget} kcal)`,
+      detail: `Great balance! Today's Daily Meal total (${calToday} kcal) sits right within your ${calTarget} kcal target zone. Keep distributing meals steadily across Meal 1–6 to sustain steady energy.`,
+      reason: `Daily Meal calories (${calToday} kcal) match your ${calTarget} kcal target.`,
+    });
+  }
+
+  if (protToday < protMin) {
+    const gap = Math.round((protMin - protToday) * 10) / 10;
+    tips.push({
+      id: "daily-meal-protein",
+      category: "nutrition",
+      title: `Boost Daily Meal protein by ${gap}g to reach ${proteinRange}`,
+      detail: `Your Daily Meal intake currently provides ${protToday}g protein out of your ${proteinRange} target. High-protein additions from your Daily Meal list: 100g Cooked Chicken Breast (+31g protein, 165 kcal), 100g Cooked Tilapia Fish (+26.2g, 128 kcal), 2 Whole Eggs (+12.6g, 144 kcal), or 100g Boiled Chickpeas / Chola (+8.9g, 164 kcal).`,
+      reason: `Daily Meal protein (${protToday}g) is below your ${proteinRange} profile target.`,
+    });
+  } else if (protToday <= protMax) {
+    tips.push({
+      id: "daily-meal-protein",
+      category: "nutrition",
+      title: `Daily Meal protein is in your optimal target range (${protToday}g)`,
+      detail: `Nice work hitting ${protToday}g protein today inside your ${proteinRange} daily goal. Pair remaining meals with Plain Yogurt / Tok Doi (3.5g/100g), Spinach, or Seasonal Vitamin C Fruits for smooth recovery and micronutrients.`,
+      reason: `Daily Meal protein (${protToday}g) meets your ${proteinRange} profile target.`,
+    });
+  } else {
+    const extra = Math.round((protToday - protMax) * 10) / 10;
+    tips.push({
+      id: "daily-meal-protein",
+      category: "nutrition",
+      title: `Daily Meal protein goal exceeded (${protToday}g logged)`,
+      detail: `You've reached ${protToday}g protein today (+${extra}g over ${protMax}g max). Your muscle protein synthesis needs are well covered—focus the rest of your day's intake on hydration, Mixed Green Salad, Spinach, or Seasonal Vitamin C Fruits.`,
+      reason: `Daily Meal protein (${protToday}g) is above your ${proteinRange} range.`,
+    });
+  }
+
+  return tips;
 }

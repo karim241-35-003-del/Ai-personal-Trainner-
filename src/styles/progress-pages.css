@@ -37,7 +37,7 @@
   color: var(--muted);
 }
 
-.pg-header a {
+.pg-header a:not(.pg-btn) {
   color: var(--blue);
   font-weight: 700;
   text-decoration: underline;
@@ -45,8 +45,14 @@
   transition: color 0.15s ease;
 }
 
-.pg-header a:hover {
+.pg-header a:not(.pg-btn):hover {
   color: var(--blue-dark);
+}
+
+.pg-header a.pg-btn,
+.pg-header a.pg-btn:hover {
+  color: #ffffff;
+  text-decoration: none;
 }
 
 /* Stats Summary Cards */
@@ -95,6 +101,25 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.pg-stat .stat-unit a {
+  display: inline-block;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--blue) 0%, var(--blue-dark) 100%);
+  border: 1.5px solid var(--blue);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgba(16, 32, 58, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pg-stat .stat-unit a:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 32, 58, 0.35);
 }
 
 /* Progress Cards & Forms */

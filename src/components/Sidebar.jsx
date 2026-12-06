@@ -48,6 +48,37 @@ function NavIcon({ name }) {
           <path d="M18 2c2.2 0 3.5 2 3.5 5.5S20.2 13 18 13" />
         </svg>
       );
+    case "formCheck":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+      );
+    case "workoutLog":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <line x1="8" y1="11" x2="16" y2="11" />
+          <line x1="8" y1="15" x2="13" y2="15" />
+        </svg>
+      );
+    case "progress":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+      );
+    case "tips":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+          <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+        </svg>
+      );
     case "logout":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -119,6 +150,15 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
           {user ? (
             <>
               <NavLink
+                to="/profile"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="profile" /></span>
+                <span>Profile</span>
+              </NavLink>
+
+              <NavLink
                 to="/dashboard"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
@@ -128,12 +168,12 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
               </NavLink>
 
               <NavLink
-                to="/profile"
+                to="/diet-plan"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
-                <span className="sidebar-icon"><NavIcon name="profile" /></span>
-                <span>Profile</span>
+                <span className="sidebar-icon"><NavIcon name="diet" /></span>
+                <span>Diet Plan</span>
               </NavLink>
 
               <NavLink
@@ -150,7 +190,7 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
-                <span className="sidebar-icon"><NavIcon name="exercises" /></span>
+                <span className="sidebar-icon"><NavIcon name="formCheck" /></span>
                 <span>Form Check</span>
               </NavLink>
 
@@ -159,26 +199,8 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
-                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
+                <span className="sidebar-icon"><NavIcon name="workoutLog" /></span>
                 <span>Workout Log</span>
-              </NavLink>
-
-              <NavLink
-                to="/progress"
-                onClick={onCloseMobile}
-                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-              >
-                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
-                <span>Progress</span>
-              </NavLink>
-
-              <NavLink
-                to="/recommendations"
-                onClick={onCloseMobile}
-                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-              >
-                <span className="sidebar-icon"><NavIcon name="muscle" /></span>
-                <span>Tips</span>
               </NavLink>
 
               <NavLink
@@ -191,12 +213,21 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
               </NavLink>
 
               <NavLink
-                to="/diet-plan"
+                to="/progress"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
-                <span className="sidebar-icon"><NavIcon name="diet" /></span>
-                <span>Diet Plan</span>
+                <span className="sidebar-icon"><NavIcon name="progress" /></span>
+                <span>Progress</span>
+              </NavLink>
+
+              <NavLink
+                to="/recommendations"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="tips" /></span>
+                <span>Tips</span>
               </NavLink>
             </>
           ) : (

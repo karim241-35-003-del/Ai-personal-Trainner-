@@ -1,6 +1,7 @@
 // DEMO MODE ONLY. No backend needed. Everything is stored in this browser.
 import { ACTIVITY_LEVELS } from "../constants.js";
-import { detectInjuries } from "../utils/injuryRules.js";
+import { buildDailyMealTips, getLast7DaysNutrition } from "../data/foodCatalog.js";
+import { detectInjuries, getExerciseContraindication } from "../utils/injuryRules.js";
 
 const wait = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
@@ -62,8 +63,8 @@ export const EXERCISES = [
     routine_type: "home_bodyweight_beginner",
     sets: 2,
     reps: "8–12 reps",
-    video: "/video/knee-push-ups.mov",
-    videoUrl: "/video/knee-push-ups.mov",
+    video: "/video/knee-push-ups.mp4",
+    videoUrl: "/video/knee-push-ups.mp4",
     instructions: "Start on your hands and knees with hands positioned shoulder-width apart. Lower your chest smoothly toward the floor while keeping a straight line from your head to your knees. Press through your palms to return to the starting position.",
     form_cues: ["Keep core braced and hips aligned with knees", "Lower until chest is just off the floor", "Do not let lower back sag"]
   },
@@ -80,8 +81,8 @@ export const EXERCISES = [
     sets: 2,
     reps: "8–12 reps",
     rest: "60-90 seconds",
-    video: "/video/bw-squat.mov",
-    videoUrl: "/video/bw-squat.mov",
+    video: "/video/bw-squat.mp4",
+    videoUrl: "/video/bw-squat.mp4",
     instructions: "Stand tall with feet shoulder-width apart, arms extended forward for balance. Hinge back at your hips and bend your knees to squat down until your thighs are parallel to the ground. Drive through your heels to return to standing.",
     form_cues: ["Keep chest proud and spine neutral", "Track knees in line with your toes", "Push through midfoot and squeeze glutes at the top"]
   },
@@ -236,8 +237,8 @@ export const EXERCISES = [
     routine_type: "home_dumbbell_beginner",
     sets: 2,
     reps: "8–12 reps",
-    video: "/video/db-shoulder-press.mov",
-    videoUrl: "/video/db-shoulder-press.mov",
+    video: "/video/db-shoulder-press.mp4",
+    videoUrl: "/video/db-shoulder-press.mp4",
     instructions: "Hold a pair of dumbbells at shoulder level with wrists straight. Press the weights overhead in a smooth arc until your arms are extended. Lower slowly back to ear height.",
     form_cues: ["Brace your core to prevent lumbar hyperextension", "Press smoothly without clanking dumbbells together", "Control the lowering phase to shoulder level"]
   },
@@ -252,8 +253,8 @@ export const EXERCISES = [
     routine_type: "home_dumbbell_beginner",
     sets: 2,
     reps: "8–12 reps",
-    video: "/video/dumbbell-curl.mov",
-    videoUrl: "/video/dumbbell-curl.mov",
+    video: "/video/dumbbell-curl.mp4",
+    videoUrl: "/video/dumbbell-curl.mp4",
     instructions: "Hold dumbbells at your sides. As you curl the weights upward, rotate your forearms so your palms face your shoulders at the top. Squeeze firmly, then reverse the motion under control.",
     form_cues: ["Supinate your wrists as you curl up for complete bicep contraction", "Keep elbows pinned to your sides", "Avoid swinging or leaning sideways"]
   },
@@ -288,8 +289,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/push-up.mov",
-    videoUrl: "/video/push-up.mov",
+    video: "/video/push-up.mp4",
+    videoUrl: "/video/push-up.mp4",
     instructions: "Start in a strong plank position with hands slightly wider than shoulder-width. Lower your chest until it is just above the floor, keeping elbows at 45 degrees. Press firmly back up to full extension.",
     form_cues: ["Maintain a straight line from head to heels", "Keep core and glutes tight throughout", "Lower until chest hovers just above the ground"]
   },
@@ -304,8 +305,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/assisted-pullup.mov",
-    videoUrl: "/video/assisted-pullup.mov",
+    video: "/video/assisted-pullup.mp4",
+    videoUrl: "/video/assisted-pullup.mp4",
     instructions: "Kneel or stand on the assistance counterweight pad and grip the overhead handles slightly wider than shoulder-width. Pull yourself upward by driving your elbows down toward your hips until your chin clears the bar.",
     form_cues: ["Keep your chest proud and drive elbows straight down", "Do not swing or bounce on the assistance platform", "Lower under full control to full arm hang"]
   },
@@ -320,8 +321,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/db-shoulder-press.mov",
-    videoUrl: "/video/db-shoulder-press.mov",
+    video: "/video/db-shoulder-press.mp4",
+    videoUrl: "/video/db-shoulder-press.mp4",
     instructions: "Hold a pair of dumbbells at shoulder level with wrists straight. Press the weights overhead in a smooth arc until your arms are extended. Lower slowly back to ear height.",
     form_cues: ["Brace your core to prevent lumbar hyperextension", "Press smoothly without clanking dumbbells together", "Control the lowering phase to shoulder level"]
   },
@@ -336,8 +337,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/barbell-curl.mov",
-    videoUrl: "/video/barbell-curl.mov",
+    video: "/video/barbell-curl.mp4",
+    videoUrl: "/video/barbell-curl.mp4",
     instructions: "Stand tall holding a barbell with an underhand shoulder-width grip. Keeping your elbows pinned against your ribcage, curl the bar toward your shoulders. Squeeze hard at the top and lower slowly.",
     form_cues: ["Keep elbows pinned to your sides throughout the curl", "Avoid swinging your hips or torso to generate momentum", "Resist the weight on the way down for maximum bicep tension"]
   },
@@ -352,8 +353,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/tricep-pressdown.mov",
-    videoUrl: "/video/tricep-pressdown.mov",
+    video: "/video/tricep-pressdown.mp4",
+    videoUrl: "/video/tricep-pressdown.mp4",
     instructions: "Attach a bar or cable handle to a high pulley. Grasp with an overhand grip and lock your elbows at your ribs. Push downward until elbows are fully locked out, then slowly return to 90 degrees.",
     form_cues: ["Upper arms stay fixed against your torso", "Focus strictly on tricep contraction at bottom lockout", "Do not allow elbows to flare outward or drift forward"]
   },
@@ -368,8 +369,8 @@ export const EXERCISES = [
     routine_type: "gym_beginner",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/bw-squat.mov",
-    videoUrl: "/video/bw-squat.mov",
+    video: "/video/bw-squat.mp4",
+    videoUrl: "/video/bw-squat.mp4",
     instructions: "Stand with feet shoulder-width apart, toes turned slightly out. Hinge back at your hips and bend your knees to squat down until your thighs are parallel to the floor. Drive through your heels to stand.",
     form_cues: ["Keep your chest upright and back flat", "Knees track outward in line with your toes", "Push through your heels and squeeze glutes at the top"]
   },
@@ -389,8 +390,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/machine-chest-press.mov",
-    videoUrl: "/video/machine-chest-press.mov",
+    video: "/video/machine-chest-press.mp4",
+    videoUrl: "/video/machine-chest-press.mp4",
     instructions: "Adjust the seat so the handles align across your mid-chest. Press outward smoothly until your arms are extended without locking elbows harshly. Lower under control until a comfortable chest stretch is reached.",
     form_cues: ["Keep shoulder blades retracted and firmly against the pad", "Drive through the palms using chest contraction", "Avoid flaring elbows up past 90 degrees"]
   },
@@ -405,8 +406,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/pectoral-fly.mov",
-    videoUrl: "/video/pectoral-fly.mov",
+    video: "/video/pectoral-fly.mp4",
+    videoUrl: "/video/pectoral-fly.mp4",
     instructions: "Sit on the pec deck with your spine firmly against the back pad. Grasp the vertical handles with a slight bend in your elbows. Bring the handles together in an arc across your chest and squeeze.",
     form_cues: ["Maintain a constant slight bend in the elbows", "Squeeze your pectorals hard at the center point", "Control the return to prevent over-stretching the shoulders"]
   },
@@ -421,8 +422,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/decline-chest-press.mov",
-    videoUrl: "/video/decline-chest-press.mov",
+    video: "/video/decline-chest-press.mp4",
+    videoUrl: "/video/decline-chest-press.mp4",
     instructions: "Secure yourself into the decline chest press station. Grip the handles at lower chest level and press forward and downward in the machine's guided plane until arms extend. Slowly lower back to starting depth.",
     form_cues: ["Targets lower pectoral fibers with reduced anterior shoulder shear", "Keep wrists stacked directly over your forearms", "Smooth cadence without bouncing off stops"]
   },
@@ -437,8 +438,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/machine-shoulder-press.mov",
-    videoUrl: "/video/machine-shoulder-press.mov",
+    video: "/video/machine-shoulder-press.mp4",
+    videoUrl: "/video/machine-shoulder-press.mp4",
     instructions: "Adjust seat height so handles sit at ear level. Grip the handles and press overhead until arms are nearly straight. Lower the weight smoothly back to ear height.",
     form_cues: ["Maintain neutral head position and flat back against the pad", "Do not hyperextend your lower back during the press", "Lower until elbows reach roughly 90 degrees"]
   },
@@ -453,8 +454,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/db-side-raise.mov",
-    videoUrl: "/video/db-side-raise.mov",
+    video: "/video/db-side-raise.mp4",
+    videoUrl: "/video/db-side-raise.mp4",
     instructions: "Hold dumbbells at your sides with palms facing inward. Keeping a slight bend in the elbows, raise your arms laterally until they reach shoulder height. Pause for a moment and lower smoothly.",
     form_cues: ["Lead with your elbows and keep wrists neutral", "Do not swing or shrug with your traps", "Raise strictly to shoulder height in the scapular plane"]
   },
@@ -469,8 +470,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/rope-press-down.mov",
-    videoUrl: "/video/rope-press-down.mov",
+    video: "/video/rope-press-down.mp4",
+    videoUrl: "/video/rope-press-down.mp4",
     instructions: "Attach a rope to a high pulley. Hold rope ends with palms facing inward and upper arms locked at your ribs. Push down and spread the rope ends apart at the bottom to peak contract the triceps.",
     form_cues: ["Spread the rope apart at full elbow lockout", "Keep upper arms stationary by your sides", "Control the return to roughly chest level"]
   },
@@ -485,8 +486,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/machine-dips.mov",
-    videoUrl: "/video/machine-dips.mov",
+    video: "/video/machine-dips.mp4",
+    videoUrl: "/video/machine-dips.mp4",
     instructions: "Sit in the dip machine with back against the pad. Grasp the parallel handles and press downward until your arms are fully extended. Hold for a split second, then return smoothly to 90 degrees.",
     form_cues: ["Keep your torso upright to emphasize triceps over chest", "Avoid shrugging shoulders toward your ears", "Lock out with deliberate tricep contraction"]
   },
@@ -503,8 +504,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/barbell-squat.mov",
-    videoUrl: "/video/barbell-squat.mov",
+    video: "/video/barbell-squat.mp4",
+    videoUrl: "/video/barbell-squat.mp4",
     instructions: "Rest the barbell securely across your upper trapezius. Stand with feet shoulder-width apart, brace your core, and squat down until thighs reach parallel to the floor. Drive up through midfoot to stand.",
     form_cues: ["Keep chest tall and maintain neutral spinal alignment", "Knees track outward in line with your toes", "Squat to parallel depth without knee collapse"]
   },
@@ -519,8 +520,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/leg-press.mov",
-    videoUrl: "/video/leg-press.mov",
+    video: "/video/leg-press.mp4",
+    videoUrl: "/video/leg-press.mp4",
     instructions: "Sit on the 45-degree leg press sled with feet shoulder-width in the platform center. Lower the sled under control until your knees reach 90 degrees, then drive through heels and midfoot back up.",
     form_cues: ["Never lock your knees out forcefully at the top", "Keep lower back and glutes pressed flat against the pad", "Control the sled descent smoothly without jarring"]
   },
@@ -535,8 +536,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/v-squat.mov",
-    videoUrl: "/video/v-squat.mov",
+    video: "/video/v-squat.mp4",
+    videoUrl: "/video/v-squat.mp4",
     instructions: "Step into the V-squat machine with shoulders under the pads and back flush against the backrest. Place feet comfortably on the plate, descend into a deep knee flexion, then press back up.",
     form_cues: ["Keep your entire back against the cushion pad", "Drive through the center of your feet", "Do not hyperextend knees at the top lockout"]
   },
@@ -551,8 +552,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/seated-leg-curl.mov",
-    videoUrl: "/video/seated-leg-curl.mov",
+    video: "/video/seated-leg-curl.mp4",
+    videoUrl: "/video/seated-leg-curl.mp4",
     instructions: "Sit with back supported and thigh pad locked down firmly over your thighs. Place the lower roller pad against your achilles. Flex your knees to curl the roller beneath the seat, then return slowly.",
     form_cues: ["Lock down the thigh pad to prevent hips from rising", "Squeeze your hamstrings at the bottom of the curl", "Resist the weight on the eccentric extension"]
   },
@@ -567,8 +568,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/adductor.mov",
-    videoUrl: "/video/adductor.mov",
+    video: "/video/adductor.mp4",
+    videoUrl: "/video/adductor.mp4",
     instructions: "Sit with legs apart against the machine inner pads. Squeeze your thighs together toward the center against resistance until pads meet. Pause briefly, then control the return stretch.",
     form_cues: ["Keep your back firmly seated against the support", "Squeeze inner thighs smoothly and pause at center", "Control the opening phase to protect the hip adductors"]
   },
@@ -583,8 +584,8 @@ export const EXERCISES = [
     day: "Day 2",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/standing-calf-raise.mov",
-    videoUrl: "/video/standing-calf-raise.mov",
+    video: "/video/standing-calf-raise.mp4",
+    videoUrl: "/video/standing-calf-raise.mp4",
     instructions: "Place shoulder pads over your shoulders and balls of feet on the calf block with heels hanging off. Lower heels deeply to stretch calves, then drive onto your toes for a hard contraction.",
     form_cues: ["Keep knees slightly unlocked but straight", "Pause 1 full second at full stretch and full contraction", "Avoid bouncing off the bottom Achilles stretch"]
   },
@@ -601,8 +602,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/high-row.mov",
-    videoUrl: "/video/high-row.mov",
+    video: "/video/high-row.mp4",
+    videoUrl: "/video/high-row.mp4",
     instructions: "Sit with chest against the pad and reach up to grasp the high handles. Pull downward and back toward your ribs, driving your elbows down and squeezing your lats. Return under control.",
     form_cues: ["Drive elbows down toward your hip pockets", "Keep chest firmly planted against the pad", "Full stretch at top, full contraction at bottom"]
   },
@@ -617,8 +618,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/low-row.mov",
-    videoUrl: "/video/low-row.mov",
+    video: "/video/low-row.mp4",
+    videoUrl: "/video/low-row.mp4",
     instructions: "Position yourself on the low row machine with chest against the pad. Grasp the low handles and pull back toward your lower ribs. Pinch your shoulder blades together, then return slowly.",
     form_cues: ["Pull towards your lower abdomen to load lats", "Pinch shoulder blades together without shrugging", "Avoid twisting your torso during the pull"]
   },
@@ -633,8 +634,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/dy-row.mov",
-    videoUrl: "/video/dy-row.mov",
+    video: "/video/dy-row.mp4",
+    videoUrl: "/video/dy-row.mp4",
     instructions: "Seat yourself into the Dorian Yates low-incline row station with chest supported. Pull the handles in an underhand or neutral arc back toward your hips. Squeeze your lats and extend under control.",
     form_cues: ["Follow the guided natural converging arc of the handles", "Keep elbows close to your torso during the pull", "Feel the lat stretch at the forward extension point"]
   },
@@ -649,8 +650,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/seated-cable-row.mov",
-    videoUrl: "/video/seated-cable-row.mov",
+    video: "/video/seated-cable-row.mp4",
+    videoUrl: "/video/seated-cable-row.mp4",
     instructions: "Sit on the cable bench with feet on footplates and knees softly bent. Grasp the handle and sit upright. Pull the handle directly into your lower abdomen, squeezing shoulder blades together.",
     form_cues: ["Keep torso stationary at roughly 90 degrees; do not swing", "Drive elbows back and retract shoulder blades fully", "Avoid rounding the lower back during the forward reach"]
   },
@@ -665,8 +666,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/face-pull.mov",
-    videoUrl: "/video/face-pull.mov",
+    video: "/video/face-pull.mp4",
+    videoUrl: "/video/face-pull.mp4",
     instructions: "Attach a rope to a high pulley. Grasp the ends with thumbs pointing back. Pull the center of the rope directly toward your forehead while separating your hands outward. Squeeze rear delts and upper back.",
     form_cues: ["Pull toward eye level while externally rotating shoulders", "Keep elbows flared high and wide", "Hold peak contraction for a full second"]
   },
@@ -681,8 +682,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/barbell-curl.mov",
-    videoUrl: "/video/barbell-curl.mov",
+    video: "/video/barbell-curl.mp4",
+    videoUrl: "/video/barbell-curl.mp4",
     instructions: "Stand tall with an underhand grip on the barbell. Keeping your elbows pinned against your torso, curl the bar up toward your chest with explosive control. Squeeze your biceps at the top and lower slowly.",
     form_cues: ["Lock your elbows in place at your sides", "Do not lean back or use momentum from your hips", "Lower the bar over 2-3 seconds for maximum eccentric overload"]
   },
@@ -697,8 +698,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/dumbbell-curl.mov",
-    videoUrl: "/video/dumbbell-curl.mov",
+    video: "/video/dumbbell-curl.mp4",
+    videoUrl: "/video/dumbbell-curl.mp4",
     instructions: "Hold dumbbells at your sides. As you curl the weights upward, rotate your forearms so your palms face your shoulders at the top. Squeeze firmly, then reverse the motion under control.",
     form_cues: ["Supinate your wrists as you curl up for complete bicep contraction", "Keep elbows pinned to your sides", "Avoid swinging or leaning sideways"]
   },
@@ -713,8 +714,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 4,
     reps: "8–12 reps",
-    video: "/video/hammer-curl.mov",
-    videoUrl: "/video/hammer-curl.mov",
+    video: "/video/hammer-curl.mp4",
+    videoUrl: "/video/hammer-curl.mp4",
     instructions: "Hold dumbbells with palms facing each other in a neutral grip. Curl the weights upward while keeping palms facing inward throughout. Squeeze forearms and biceps at the top, then lower slowly.",
     form_cues: ["Maintain a strict neutral grip throughout the entire repetition", "Keep upper arms stationary by your sides", "Control the descent to target the brachialis and brachioradialis"]
   },
@@ -789,8 +790,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 3,
     reps: "8–12 reps",
-    video: "/video/db-shoulder-press.mov",
-    videoUrl: "/video/db-shoulder-press.mov",
+    video: "/video/db-shoulder-press.mp4",
+    videoUrl: "/video/db-shoulder-press.mp4",
     instructions: "Stand tall or sit upright with dumbbells at shoulder height, wrists straight. Press the dumbbells overhead in a smooth converging arc until arms are extended overhead. Lower under strict control to ear level.",
     form_cues: ["Brace your abdominals and glutes to prevent lumbar hyperextension", "Do not clank the dumbbells together at lockout", "Lower dumbbells slowly to shoulder depth"]
   },
@@ -806,8 +807,8 @@ export const EXERCISES = [
     day: "Day 1",
     sets: 3,
     reps: "8–12 reps",
-    video: "/video/db-side-raise.mov",
-    videoUrl: "/video/db-side-raise.mov",
+    video: "/video/db-side-raise.mp4",
+    videoUrl: "/video/db-side-raise.mp4",
     instructions: "Stand with dumbbells hanging at your sides with a slight elbow bend. Raise your arms out to the sides in the scapular plane until parallel to the floor. Pause briefly at the top and lower smoothly.",
     form_cues: ["Lead with your elbows rather than wrists", "Keep your shoulders down away from your ears to avoid trap dominance", "Lower under control without swinging your hips"]
   },
@@ -1055,8 +1056,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 3,
     reps: "8–12 reps",
-    video: "/video/dumbbell-curl.mov",
-    videoUrl: "/video/dumbbell-curl.mov",
+    video: "/video/dumbbell-curl.mp4",
+    videoUrl: "/video/dumbbell-curl.mp4",
     instructions: "Stand tall with dumbbells hanging at your sides. Curl the dumbbells upward while supinating your forearms so palms face your shoulders at top. Squeeze biceps hard for 1 second, then lower under strict control.",
     form_cues: ["Pin your elbows against your ribs throughout the curl", "Supinate wrists fully at peak height", "Resist the descent over 2-3 seconds"]
   },
@@ -1073,8 +1074,8 @@ export const EXERCISES = [
     day: "Day 3",
     sets: 3,
     reps: "8–12 reps",
-    video: "/video/hammer-curl.mov",
-    videoUrl: "/video/hammer-curl.mov",
+    video: "/video/hammer-curl.mp4",
+    videoUrl: "/video/hammer-curl.mp4",
     instructions: "Stand upright holding dumbbells with a neutral grip (palms facing each other). Keeping upper arms locked at your sides, curl the dumbbells upward to shoulder height. Squeeze brachialis and forearms, then lower smoothly.",
     form_cues: ["Maintain strict neutral palm orientation throughout", "Keep elbows stationary without swinging forward", "Control the eccentric descent for maximum forearm overload"]
   }
@@ -1095,8 +1096,8 @@ export const EXERCISES = [
     sets: 3,
     reps: "8–12 reps",
     rest: "60-90 seconds",
-    video: "/video/standard-push-up.mov",
-    videoUrl: "/video/standard-push-up.mov",
+    video: "/video/standard-push-up.mp4",
+    videoUrl: "/video/standard-push-up.mp4",
     instructions: "Set up in a standard high plank with hands slightly wider than shoulder-width and body forming a straight line. Lower chest until it nearly touches the floor, keep elbows at 45 degrees, and press forcefully back up to full extension.",
     form_cues: ["Maintain rigid straight line from head to heels", "Brace core and squeeze glutes", "Lower until chest is an inch off the floor"]
   },
@@ -1131,8 +1132,8 @@ export const EXERCISES = [
     sets: 3,
     reps: "8–12 reps",
     rest: "60-90 seconds",
-    video: "/video/close-grip-push-up.mov",
-    videoUrl: "/video/close-grip-push-up.mov",
+    video: "/video/close-grip-push-up.mp4",
+    videoUrl: "/video/close-grip-push-up.mp4",
     instructions: "Start in a high plank position with your hands placed inside shoulder-width, thumbs and index fingers close together. Keep your elbows tucked tight against your ribs as you lower your chest towards the floor, then push forcefully back up through the palms focusing on tricep extension.",
     form_cues: ["Keep elbows tucked tight against torso, not flared out", "Brace core and glutes to keep hips level", "Push through palms to full elbow extension"]
   },
@@ -1149,8 +1150,8 @@ export const EXERCISES = [
     sets: 3,
     reps: "8–12 reps",
     rest: "60-90 seconds",
-    video: "/video/bw-squat.mov",
-    videoUrl: "/video/bw-squat.mov",
+    video: "/video/bw-squat.mp4",
+    videoUrl: "/video/bw-squat.mp4",
     instructions: "Stand tall with feet shoulder-width apart, arms extended forward for balance. Hinge back at your hips and bend your knees to squat down until your thighs are parallel to the ground. Drive through your heels to return to standing.",
     form_cues: ["Keep chest proud and spine neutral", "Track knees in line with your toes", "Push through midfoot and squeeze glutes at the top"]
   },
@@ -1325,28 +1326,52 @@ export const NAHID_FITNESS_EXERCISES = EXERCISES.map((e) => ({
 
 const workoutsKey = () => "mock_workouts_" + currentEmail();
 const weightsKey = () => "mock_weights_" + currentEmail();
+const LOWER_MUSCLES = new Set(["legs", "glutes", "calves", "hamstrings", "quads"]);
 
-// DEMO recommendations. The real backend (services/adaptive.py + explainer.py) decides these.
-// These rules are simple on purpose and only exist so the page can be tested.
-function buildRecommendations(profile, plan, workouts, weights) {
+function localDateStr(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+// Live personalized recommendations driven by Profile, Workout Log, Progress, and Daily Meal data.
+export function buildRecommendations(profile, plan, workouts = [], weights = [], nutrition7Days = null) {
   const items = [];
   if (!profile || !plan) return { summary: "", items: [] };
-  const goalText = { lose: "lose weight", maintain: "maintain your weight", gain: "gain muscle and weight" }[profile.goal];
+
+  const goalText = {
+    lose: "lose weight",
+    maintain: "maintain your weight",
+    gain: "gain muscle and weight",
+  }[profile.goal] || "improve your fitness";
+
+  const proteinText = plan.protein_min_g === plan.protein_max_g
+    ? `${plan.protein_min_g} g`
+    : `${plan.protein_min_g} to ${plan.protein_max_g} g`;
+
+  const equipmentList = Array.isArray(profile.equipment) && profile.equipment.length > 0
+    ? profile.equipment
+    : ["bodyweight"];
+
   const summary =
-    `You want to ${goalText}, you train ${profile.days_per_week} day(s) a week as a ${profile.fitness_level}, ` +
-    `and you train ${profile.location === "gym" ? "at a gym" : "at home"}. ` +
-    `So your plan uses ${plan.daily_calorie_target} kcal and ${plan.protein_min_g} to ${plan.protein_max_g} g protein per day.`;
+    `You want to ${goalText} as a ${profile.fitness_level || "beginner"} training ${profile.days_per_week} day(s)/week ` +
+    `${profile.location === "gym" ? "at a gym" : "at home"}. ` +
+    `Your BMI is ${plan.bmi} (${plan.bmi_category}), so your daily targets are ${plan.daily_calorie_target} kcal ` +
+    `and ${proteinText} of protein.`;
 
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
-  const recent = workouts.filter((w) => new Date(w.date) >= cutoff);
+  // 1. Daily Meal calorie & protein tips
+  const days7 = Array.isArray(nutrition7Days) ? nutrition7Days : getLast7DaysNutrition(localDateStr(0));
+  const todayMeal = days7[days7.length - 1] || { calories: 0, protein: 0 };
+  items.push(...buildDailyMealTips(todayMeal, days7, plan, profile));
 
+  // 2. Profile injury / limitation adaptations
   const detected = detectInjuries(profile.limitations);
   if (detected.length > 0) {
     const injuryNames = detected.map((i) => i.label).join(", ");
     const hasShoulder = detected.some((i) => i.key === "shoulder");
     const detail = hasShoulder
       ? "You recorded a shoulder injury. Avoid push-ups, dumbbell shoulder presses, and barbell bench presses as they strain the rotator cuff and shoulder joint. Focus on lower body (squats, leg press) and core movements (glute bridges) until cleared by a doctor."
-      : `You recorded: "${profile.limitations}". We have flagged and filtered exercises in the library that place high mechanical stress on your ${injuryNames}. Review Exercise Library for safe alternatives.`;
+      : `You recorded: "${profile.limitations}". Exercises placing high mechanical stress on your ${injuryNames} are flagged in the Exercise Library with safer alternatives.`;
     items.push({
       id: "injury-adaptation",
       category: "workout",
@@ -1356,39 +1381,198 @@ function buildRecommendations(profile, plan, workouts, weights) {
     });
   }
 
+  // 3. Workout Log consistency (distinct local training days over the last 7 days)
+  const cutoffStr = localDateStr(-6);
+  const recentLogs = workouts.filter((w) => w.date >= cutoffStr);
+  const recentDays = new Set(recentLogs.map((w) => w.date)).size;
+  const plannedDays = Number(profile.days_per_week) || 3;
+
   if (workouts.length === 0) {
-    items.push({ id: "start-logging", category: "workout", title: "Log your first workout",
-      detail: "Add what you did in the Workout log so we can adapt your plan.",
-      reason: "We have no workout data from you yet." });
-  } else if (recent.length < profile.days_per_week) {
-    items.push({ id: "more-sessions", category: "workout", title: "Try to hit your weekly sessions",
-      detail: `You planned ${profile.days_per_week} day(s) a week and logged ${recent.length} in the last 7 days.`,
-      reason: "Regular sessions matter more than a single hard one." });
+    items.push({
+      id: "start-logging",
+      category: "workout",
+      title: "Log your first workout session",
+      detail: `Aim for ${plannedDays} training day(s) this week and record your sets and reps in Workout log so tips adapt to your progress.`,
+      reason: "No workout sessions have been logged yet.",
+    });
+  } else if (recentDays < plannedDays) {
+    const remaining = plannedDays - recentDays;
+    items.push({
+      id: "more-sessions",
+      category: "workout",
+      title: `Schedule ${remaining} more training day(s) this week`,
+      detail: `You trained on ${recentDays} distinct day(s) in the last 7 days compared to your ${plannedDays}-day target. Even a short 30-minute session keeps momentum alive.`,
+      reason: `Profile target is ${plannedDays} day(s)/week; ${recentDays} logged recently.`,
+    });
   } else {
-    items.push({ id: "on-track", category: "workout", title: "You are on track with your sessions",
-      detail: "Keep going. When reps feel easy, add a little weight or a few reps.",
-      reason: `You logged ${recent.length} session(s) in the last 7 days.` });
+    const totalVolume = recentLogs.reduce((sum, w) => sum + (Number(w.sets) || 0) * (Number(w.reps) || 0) * (Number(w.weight_kg) || 0), 0);
+    items.push({
+      id: "on-track",
+      category: "workout",
+      title: "You are hitting your weekly training frequency",
+      detail: `Great consistency (${recentDays}/${plannedDays} days in the last 7 days, ${Math.round(totalVolume)} kg total volume). When you complete all target reps cleanly, increase weight by 1–2.5 kg or add 1–2 reps.`,
+      reason: `Logged ${recentDays} training day(s) over the past 7 days.`,
+    });
   }
 
-  const sorted = [...weights].sort((a, b) => (a.date < b.date ? -1 : 1));
-  if (sorted.length >= 2) {
-    const change = sorted[sorted.length - 1].weight_kg - sorted[0].weight_kg;
+  // 4. Upper vs Lower body balance from Workout Log
+  if (workouts.length > 0) {
+    const byId = new Map(EXERCISES.map((ex) => [ex.id, ex]));
+    const isLower = (w) => {
+      const ex = byId.get(w.exercise_id);
+      if (ex?.body_part) return ex.body_part === "lower";
+      return LOWER_MUSCLES.has((ex?.muscle_group || "").toLowerCase());
+    };
+    const lowerCount = workouts.filter(isLower).length;
+    const upperCount = workouts.length - lowerCount;
+
+    if (upperCount > 0 && lowerCount === 0) {
+      const legOptions = equipmentList.includes("gym_machines")
+        ? "Leg Press, Seated Leg Curl, or V. Squat"
+        : equipmentList.includes("dumbbell")
+          ? "Dumbbell Goblet Squat and Dumbbell Romanian Deadlift"
+          : "Bodyweight Squat and Glute Bridge";
+      items.push({
+        id: "balance-lower",
+        category: "workout",
+        title: "Add Lower Body exercises for balanced progress",
+        detail: `All ${upperCount} of your logged entries so far are Upper Body. Try adding ${legOptions} to build leg strength and burn more calories.`,
+        reason: `Workout log shows ${upperCount} Upper Body vs 0 Lower Body entries.`,
+      });
+    } else if (lowerCount > 0 && upperCount === 0) {
+      const upperOptions = equipmentList.includes("gym_machines")
+        ? "Machine Chest Press, Seated Cable Row, or Tricep Pressdown"
+        : equipmentList.includes("dumbbell")
+          ? "Dumbbell Floor Press, Dumbbell Shoulder Press, and Bent-Over Dumbbell Row"
+          : "Push-up and Plank";
+      items.push({
+        id: "balance-upper",
+        category: "workout",
+        title: "Add Upper Body exercises for balanced progress",
+        detail: `All ${lowerCount} of your logged entries so far are Lower Body. Include ${upperOptions} to develop upper-body strength and posture.`,
+        reason: `Workout log shows 0 Upper Body vs ${lowerCount} Lower Body entries.`,
+      });
+    } else if (upperCount >= lowerCount * 3 && upperCount >= 3) {
+      items.push({
+        id: "more-lower",
+        category: "workout",
+        title: "Increase Lower Body volume slightly",
+        detail: `Your logs lean heavily toward Upper Body (${upperCount} vs ${lowerCount}). Aim for at least one dedicated Lower Body day each week.`,
+        reason: "Balanced upper/lower training lowers injury risk and improves overall conditioning.",
+      });
+    } else {
+      items.push({
+        id: "balanced-split",
+        category: "workout",
+        title: "Good Upper & Lower body training balance",
+        detail: `You have logged ${upperCount} Upper Body and ${lowerCount} Lower Body entries. Keep alternating push, pull, and leg movements across the week.`,
+        reason: "Based on your logged exercise distribution in Workout log.",
+      });
+    }
+  }
+
+  // 5. Progress weight trend & Profile weight sync
+  const sortedWeights = [...weights].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (sortedWeights.length >= 2) {
+    const firstKg = sortedWeights[0].weight_kg;
+    const latestKg = sortedWeights[sortedWeights.length - 1].weight_kg;
+    const change = latestKg - firstKg;
     const dir = change > 0 ? "up" : change < 0 ? "down" : "unchanged";
-    const fits = (profile.goal === "lose" && change < 0) || (profile.goal === "gain" && change > 0) ||
-      (profile.goal === "maintain" && Math.abs(change) < 1);
-    items.push({ id: "weight-trend", category: "nutrition",
-      title: fits ? "Your weight is moving the way you want" : "Your weight is not moving toward your goal yet",
-      detail: `Weight is ${dir} ${Math.abs(change).toFixed(1)} kg since your first entry.` +
-        (fits ? "" : " Check your calories and sleep, and give it a few more weeks before changing the plan."),
-      reason: "Based on your weight log in Progress." });
+    const fits =
+      (profile.goal === "lose" && change <= -0.2) ||
+      (profile.goal === "gain" && change >= 0.2) ||
+      (profile.goal === "maintain" && Math.abs(change) <= 1.0);
+
+    let advice = "";
+    if (fits) {
+      advice = ` Stay consistent with ${plan.daily_calorie_target} kcal and ${proteinText} protein per day.`;
+    } else if (profile.goal === "lose") {
+      advice = ` Aim for steady portion control around ${plan.daily_calorie_target} kcal in Daily Meal, prioritize ${proteinText} protein to stay full, and add daily walking steps.`;
+    } else if (profile.goal === "gain") {
+      advice = ` Try adding a protein-rich snack or extra carbs in Daily Meal to consistently hit ${plan.daily_calorie_target} kcal and fuel recovery.`;
+    } else {
+      advice = ` Adjust daily intake slightly closer to ${plan.tdee} kcal if the shift continues over the next 2 weeks.`;
+    }
+
+    items.push({
+      id: "weight-trend",
+      category: "nutrition",
+      title: fits ? "Your weight trend matches your goal" : "Weight trend needs a small nutrition adjustment",
+      detail: `Your weight moved ${dir} ${Math.abs(change).toFixed(1)} kg (from ${firstKg} kg to ${latestKg} kg).${advice}`,
+      reason: `Goal is "${goalText}" and ${sortedWeights.length} weight entries are logged in Progress.`,
+    });
+
+    if (Math.abs(latestKg - Number(profile.weight)) >= 2) {
+      items.push({
+        id: "sync-profile-weight",
+        category: "general",
+        title: "Update your weight in Profile",
+        detail: `Your latest logged weight (${latestKg} kg) differs from your saved profile weight (${profile.weight} kg). Updating your profile recalculates accurate calorie and protein targets.`,
+        reason: "Nutrition targets depend on your current body weight.",
+      });
+    }
   } else {
-    items.push({ id: "log-weight", category: "nutrition", title: "Log your weight each week",
-      detail: "Two or more entries let us see your trend.", reason: "We need at least 2 weight entries." });
+    items.push({
+      id: "log-weight",
+      category: "nutrition",
+      title: "Log your body weight weekly in Progress",
+      detail: `You currently have ${sortedWeights.length} weight entry. Log 2+ morning weigh-ins over the next couple of weeks to verify whether ${plan.daily_calorie_target} kcal is working for your "${goalText}" goal.`,
+      reason: "At least 2 weight entries are needed to measure a trend.",
+    });
   }
 
-  items.push({ id: "form-check", category: "form", title: "Check your form on a main lift",
-    detail: "Upload one photo in Form check, especially for squats, deadlifts or presses.",
-    reason: "Good form lowers injury risk." });
+  // 6. Equipment & experience-tailored safe exercise picks from Profile
+  const canDo = (ex) => (ex.equipment || []).every((eq) => eq === "bodyweight" || equipmentList.includes(eq));
+  const suitable = EXERCISES.filter(canDo)
+    .filter((ex) => profile.fitness_level !== "beginner" || ex.level === "beginner")
+    .filter((ex) => !getExerciseContraindication(ex.id, detected).isContraindicated);
+  const equipSpecific = suitable.filter((ex) =>
+    (ex.equipment || []).some((eq) => eq !== "bodyweight" && equipmentList.includes(eq))
+  );
+  const uniqueNames = [];
+  for (const ex of (equipSpecific.length >= 3 ? equipSpecific : suitable)) {
+    if (!uniqueNames.includes(ex.name)) uniqueNames.push(ex.name);
+    if (uniqueNames.length === 3) break;
+  }
+  if (uniqueNames.length > 0) {
+    items.push({
+      id: "equipment-picks",
+      category: "general",
+      title: `Recommended moves for your ${profile.location === "gym" ? "gym" : "home"} setup`,
+      detail: `Based on your ${profile.fitness_level || "beginner"} level and selected equipment, focus on mastering ${uniqueNames.join(", ")} with 3 sets of ${profile.goal === "lose" ? "12–15" : "8–12"} controlled reps.`,
+      reason: `Matched to your profile equipment (${equipmentList.join(", ")}) and fitness level.`,
+    });
+  }
+
+  // 7. Limitations safety & Form Check guidance
+  const lim = (profile.limitations || "").trim();
+  if (lim) {
+    const lowerLim = lim.toLowerCase();
+    let safetyHint = "Warm up gently for 5–10 minutes and stop any movement that triggers sharp pain.";
+    if (lowerLim.includes("knee")) {
+      safetyHint = "Keep knees tracking over your toes during squats/leg press, control the lowering depth, and prioritize pain-free ranges.";
+    } else if (lowerLim.includes("back")) {
+      safetyHint = "Brace your core tightly, keep a neutral spine on rows and hinges, and avoid rounding under load.";
+    } else if (lowerLim.includes("shoulder")) {
+      safetyHint = "Tuck elbows slightly (~45°) on presses, keep shoulder blades stable, and avoid pushing through impingement.";
+    }
+    items.push({
+      id: "limitation-safety",
+      category: "form",
+      title: `Train safely around: ${lim}`,
+      detail: safetyHint,
+      reason: "Adapted to the physical limitations listed in your Profile.",
+    });
+  }
+
+  items.push({
+    id: "form-check",
+    category: "form",
+    title: "Check your form on key compound lifts",
+    detail: "Upload a photo in Form check for squats, presses, or rows to verify joint alignment and reduce injury risk.",
+    reason: "Clean technique makes every rep safer and more effective.",
+  });
+
   return { summary, items };
 }
 
@@ -1464,9 +1648,10 @@ export const api = {
     await wait(300);
     const profile = read("mock_profile_" + currentEmail(), null);
     if (!profile) return null;
+    const days7 = getLast7DaysNutrition(localDateStr(0));
     return {
       demo: true,
-      ...buildRecommendations(profile, computePlan(profile), read(workoutsKey(), []), read(weightsKey(), [])),
+      ...buildRecommendations(profile, computePlan(profile), read(workoutsKey(), []), read(weightsKey(), []), days7),
     };
   },
 
