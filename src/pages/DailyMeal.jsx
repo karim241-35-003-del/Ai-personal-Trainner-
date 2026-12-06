@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import {
-  DAILY_MEAL_STORAGE_PREFIX,
   FOOD_CATALOG,
   FOOD_CATEGORIES,
   MEAL_SLOTS,
+  buildDefaultTodayMeals,
   calculateFoodCalories,
+  getDailyMealStorageKey,
   getDefaultSampleMeals,
+  isUnmodifiedDefaultMeals,
 } from "../data/foodCatalog.js";
 import "../styles/daily-meal.css";
 
@@ -25,13 +28,11 @@ function formatDateDisplay(dateStr) {
   return isToday ? `${formatted} (Today)` : formatted;
 }
 
-const STORAGE_KEY_PREFIX = DAILY_MEAL_STORAGE_PREFIX;
-
 export default function DailyMeal() {
   const [selectedDate, setSelectedDate] = useState(today());
   const [meals, setMeals] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_PREFIX + today());
+      const saved = localStorage.getItem(getDailyMealStorageKey(today()));
       if (saved) return JSON.parse(saved);
     } catch {
       /* ignore */
@@ -50,47 +51,86 @@ export default function DailyMeal() {
   const [successMsg, setSuccessMsg] = useState("");
   const [calorieTarget, setCalorieTarget] = useState(2200);
   const [proteinTarget, setProteinTarget] = useState({ min: 105, max: 140 });
+  const [targetsLoaded, setTargetsLoaded] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
+  const [nutritionPlan, setNutritionPlan] = useState(null);
 
-  // Load nutrition plan and user profile targets
+  // Load nutrition plan and user profile targets (and refresh on focus)
   useEffect(() => {
-    Promise.all([
-      api.getNutritionPlan().catch(() => null),
-      api.getProfile().catch(() => null),
-    ]).then(([plan, profile]) => {
-      if (profile) setUserProfile(profile);
-      if (plan?.daily_calorie_target) {
-        setCalorieTarget(plan.daily_calorie_target);
-      }
-      if (plan?.protein_min_g !== undefined && plan?.protein_max_g !== undefined) {
-        setProteinTarget({
-          min: Number(plan.protein_min_g),
-          max: Number(plan.protein_max_g),
-        });
-      } else if (profile?.weight) {
-        const w = Number(profile.weight);
-        const exercises = profile.activity !== "sedentary";
-        setProteinTarget({
-          min: Math.round(w * (exercises ? 1.5 : 1)),
-          max: Math.round(w * (exercises ? 2 : 1)),
-        });
-      }
-    });
+    let cancelled = false;
+    const loadTargets = () => {
+      Promise.all([
+        api.getNutritionPlan().catch(() => null),
+        api.getProfile().catch(() => null),
+      ]).then(([plan, profile]) => {
+        if (cancelled) return;
+        setUserProfile(profile || null);
+        setNutritionPlan(plan || null);
+        if (plan?.daily_calorie_target) {
+          setCalorieTarget(Number(plan.daily_calorie_target));
+        } else {
+          setCalorieTarget(2200);
+        }
+        if (plan?.protein_min_g !== undefined && plan?.protein_max_g !== undefined) {
+          setProteinTarget({
+            min: Number(plan.protein_min_g),
+            max: Number(plan.protein_max_g),
+          });
+        } else if (profile?.weight) {
+          const w = Number(profile.weight);
+          const exercises = profile.activity !== "sedentary";
+          setProteinTarget({
+            min: Math.round(w * (exercises ? 1.5 : 1)),
+            max: Math.round(w * (exercises ? 2 : 1)),
+          });
+        } else {
+          setProteinTarget({ min: 105, max: 140 });
+        }
+        setTargetsLoaded(true);
+      });
+    };
+    loadTargets();
+    window.addEventListener("focus", loadTargets);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", loadTargets);
+    };
   }, []);
 
-  // Load meals when selectedDate changes
+  // Load meals when selectedDate or nutrition targets change
   useEffect(() => {
+    const todayStr = today();
+    const storageKey = getDailyMealStorageKey(selectedDate);
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_PREFIX + selectedDate);
+      const saved = localStorage.getItem(storageKey);
       if (saved) {
-        setMeals(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (
+          targetsLoaded &&
+          selectedDate === todayStr &&
+          isUnmodifiedDefaultMeals(parsed)
+        ) {
+          const generated = buildDefaultTodayMeals(userProfile, nutritionPlan);
+          setMeals(generated);
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(generated));
+          } catch {
+            /* ignore */
+          }
+          return;
+        }
+        setMeals(parsed);
         return;
       }
     } catch {
       /* ignore */
     }
-    if (selectedDate === today()) {
-      setMeals(getDefaultSampleMeals());
+    if (selectedDate === todayStr) {
+      setMeals(
+        targetsLoaded
+          ? buildDefaultTodayMeals(userProfile, nutritionPlan)
+          : getDefaultSampleMeals()
+      );
     } else {
       const emptyMeals = {};
       MEAL_SLOTS.forEach((slot) => {
@@ -98,13 +138,13 @@ export default function DailyMeal() {
       });
       setMeals(emptyMeals);
     }
-  }, [selectedDate]);
+  }, [selectedDate, calorieTarget, proteinTarget, userProfile, nutritionPlan, targetsLoaded]);
 
   // Save meals to localStorage whenever meals or date changes
   const persistMeals = (updatedMeals) => {
     setMeals(updatedMeals);
     try {
-      localStorage.setItem(STORAGE_KEY_PREFIX + selectedDate, JSON.stringify(updatedMeals));
+      localStorage.setItem(getDailyMealStorageKey(selectedDate), JSON.stringify(updatedMeals));
     } catch {
       /* ignore */
     }
@@ -283,10 +323,36 @@ export default function DailyMeal() {
     persistMeals(updatedMeals);
   };
 
-  // Reset to default sample meals
-  const handleResetSample = () => {
-    persistMeals(getDefaultSampleMeals());
-    setSuccessMsg("Reset to sample meal plan for today.");
+  // Reset to personalized Diet Plan meals (or scaled sample if profile is incomplete)
+  const handleResetSample = async () => {
+    let prof = userProfile;
+    let planObj = nutritionPlan;
+
+    try {
+      const [freshPlan, freshProfile] = await Promise.all([
+        api.getNutritionPlan().catch(() => null),
+        api.getProfile().catch(() => null),
+      ]);
+      prof = freshProfile || null;
+      planObj = freshPlan || null;
+      setUserProfile(prof);
+      setNutritionPlan(planObj);
+      if (freshPlan?.daily_calorie_target) {
+        setCalorieTarget(Number(freshPlan.daily_calorie_target));
+      }
+      if (freshPlan?.protein_min_g !== undefined && freshPlan?.protein_max_g !== undefined) {
+        setProteinTarget({ min: Number(freshPlan.protein_min_g), max: Number(freshPlan.protein_max_g) });
+      }
+    } catch {
+      /* keep current targets */
+    }
+
+    persistMeals(buildDefaultTodayMeals(prof, planObj));
+    setSuccessMsg(
+      planObj?.daily_calorie_target
+        ? "Reset to your personalized Diet Plan meals for today."
+        : "Reset to sample meal plan for today."
+    );
   };
 
   // Clear all meals for this day
@@ -359,6 +425,14 @@ export default function DailyMeal() {
           )}
         </div>
       </div>
+
+      {/* Profile sync notice when profile is incomplete */}
+      {targetsLoaded && !nutritionPlan && (
+        <p className="notice" style={{ margin: 0 }}>
+          Showing placeholder targets ({calorieTarget} kcal).{" "}
+          <Link to="/profile"><strong>Complete your Profile</strong></Link> to sync your exact Dashboard targets and personalized 6-meal Diet Plan.
+        </p>
+      )}
 
       {/* Top Calorie & Protein Overview Cards */}
       <div className="dm-overview-grid">
@@ -438,9 +512,9 @@ export default function DailyMeal() {
               type="button"
               className="dm-portion-chip"
               onClick={handleResetSample}
-              title="Fill with sample meal plan"
+              title={nutritionPlan?.daily_calorie_target ? "Reset to your personalized 6-meal Diet Plan" : "Fill with sample meal plan"}
             >
-              Reset Sample Meals
+              {nutritionPlan?.daily_calorie_target ? "Reset to Diet Plan" : "Reset Sample Meals"}
             </button>
             <button
               type="button"

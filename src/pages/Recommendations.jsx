@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import { EQUIPMENT, FITNESS_LEVELS, GOALS } from "../constants.js";
-import { getLast7DaysNutrition } from "../data/foodCatalog.js";
+import { buildDefaultTodayMeals, getLast7DaysNutrition } from "../data/foodCatalog.js";
+import { detectInjuries } from "../utils/injuryRules.js";
 import "../styles/progress-pages.css";
 
 const labelFor = (list, val) => list.find((o) => o.value === val)?.label ?? val;
@@ -48,9 +49,11 @@ function actionFor(item) {
 function buildDailyMealTips(todayMeal, nutrition7Days, plan, profile) {
   if (!plan && !profile) return [];
 
-  const calTarget = plan?.daily_calorie_target || 2200;
   const w = Number(profile?.weight) || 70;
   const active = profile?.activity !== "sedentary";
+  const calTarget = plan?.daily_calorie_target
+    ? Number(plan.daily_calorie_target)
+    : Math.round((10 * w + 6.25 * (Number(profile?.height) || 170) - 5 * (Number(profile?.age) || 25) + (profile?.sex === "female" ? -161 : 5)) * 1.375);
   const protMin = plan?.protein_min_g ?? Math.round(w * (active ? 1.5 : 1));
   const protMax = plan?.protein_max_g ?? Math.round(w * (active ? 2 : 1));
   const proteinRange = protMin === protMax ? `${protMin}g` : `${protMin}–${protMax}g`;
@@ -133,6 +136,86 @@ function buildDailyMealTips(todayMeal, nutrition7Days, plan, profile) {
   return tips;
 }
 
+function buildLiveCrossPageTips({ profile, stats, workouts, weights, exercises }) {
+  if (!profile) return [];
+  const tips = [];
+
+  // 1. Progress weight vs Profile weight sync check
+  if (weights.length > 0 && stats.latestWeight !== null && profile.weight != null) {
+    const diff = Number(stats.latestWeight) - Number(profile.weight);
+    if (Math.abs(diff) >= 1.5) {
+      tips.push({
+        id: "sync-profile-weight",
+        category: "nutrition",
+        title: `Update your Profile weight (${profile.weight} kg → ${stats.latestWeight} kg)`,
+        detail: `Your latest Progress log is ${stats.latestWeight} kg, while your Profile still uses ${profile.weight} kg. Updating Profile keeps your Dashboard calorie/protein targets and Diet Plan portions accurate.`,
+        reason: `Latest Progress weight differs by ${Math.abs(diff).toFixed(1)} kg from your Profile.`,
+      });
+    }
+  }
+
+  // 2. Workout Log upper/lower split balance check
+  if (workouts.length >= 3) {
+    if (stats.lowerCount === 0 && stats.upperCount >= 3) {
+      tips.push({
+        id: "workout-split-balance",
+        category: "workout",
+        title: "Add Lower Body exercises to balance your training",
+        detail: `You have ${stats.upperCount} Upper Body logs and 0 Lower Body logs so far. Include squats, glute bridges, Romanian deadlifts, or calf raises in your Workout Log for balanced strength.`,
+        reason: "Detected from your Workout Log upper/lower exercise split.",
+      });
+    } else if (stats.upperCount === 0 && stats.lowerCount >= 3) {
+      tips.push({
+        id: "workout-split-balance",
+        category: "workout",
+        title: "Add Upper Body exercises to balance your training",
+        detail: `You have ${stats.lowerCount} Lower Body logs and 0 Upper Body logs so far. Mix in push-ups, rows, shoulder presses, or curls in your Workout Log.`,
+        reason: "Detected from your Workout Log upper/lower exercise split.",
+      });
+    }
+  }
+
+  // 3. Injury adaptation check (also covers API mode if backend omitted it)
+  const detected = detectInjuries(profile.limitations);
+  if (detected.length > 0) {
+    const injuryNames = detected.map((i) => i.label).join(", ");
+    tips.push({
+      id: "injury-adaptation",
+      category: "workout",
+      title: `Exercise adaptations for your ${injuryNames} injury`,
+      detail: `Your profile records "${profile.limitations}". Exercises placing stress on your ${injuryNames} are flagged with safer alternatives in Exercise Routine and Workout Log.`,
+      reason: `Profile limitation detected: "${profile.limitations}".`,
+    });
+  }
+
+  // 4. Equipment & location routine tip
+  const equip = Array.isArray(profile.equipment) && profile.equipment.length ? profile.equipment : ["bodyweight"];
+  const available = new Set([...equip, "bodyweight"]);
+  if (profile.location === "gym" && (available.has("gym_machines") || available.has("dumbbell"))) {
+    available.add("barbell");
+  }
+  const matchingCount = exercises.filter((ex) => {
+    if (profile.location === "home" && (ex.location === "gym" || ex.routine_type === "gym_beginner" || ex.routine_type === "intermediate_split")) {
+      return false;
+    }
+    const req = Array.isArray(ex.equipment) && ex.equipment.length ? ex.equipment : ["bodyweight"];
+    return req.some((eq) => available.has(eq));
+  }).length;
+
+  if (matchingCount > 0) {
+    const equipNames = equip.map((eq) => labelFor(EQUIPMENT, eq)).join(", ");
+    tips.push({
+      id: "equipment-picks",
+      category: "general",
+      title: `${matchingCount} exercises matched to your ${profile.location === "gym" ? "gym" : "home"} setup`,
+      detail: `Your ${labelFor(FITNESS_LEVELS, profile.fitness_level)} routine is synced to ${profile.location === "gym" ? "At a gym" : "At home"} (${equipNames}). Open Exercise Routine to see sets, reps, rest times, and form cues.`,
+      reason: "Synced from your Profile workout location, level, and equipment.",
+    });
+  }
+
+  return tips;
+}
+
 const CAT_LABELS = {
   workout: "Workout",
   nutrition: "Nutrition",
@@ -147,41 +230,63 @@ export default function Recommendations() {
   const [workouts, setWorkouts] = useState([]);
   const [weights, setWeights] = useState([]);
   const [exercises, setExercises] = useState([]);
-  const [nutrition7Days, setNutrition7Days] = useState(() => getLast7DaysNutrition(localDateStr(0)));
+  const [nutritionTick, setNutritionTick] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const syncNutrition = () => setNutrition7Days(getLast7DaysNutrition(localDateStr(0)));
-    window.addEventListener("focus", syncNutrition);
-    window.addEventListener("storage", syncNutrition);
+    let cancelled = false;
+    const loadAll = (initial = false) => {
+      Promise.all([
+        api.getRecommendations(),
+        api.getProfile(),
+        api.getNutritionPlan(),
+        api.listWorkouts(),
+        api.listWeights(),
+        api.getExercises(),
+      ])
+        .then(([rec, p, n, logs, w, exList]) => {
+          if (cancelled) return;
+          setData(rec);
+          setProfile(p);
+          setPlan(n);
+          setWorkouts(logs || []);
+          setWeights(w || []);
+          setExercises(exList || []);
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled && initial) setLoading(false);
+        });
+    };
+
+    loadAll(true);
+    const syncOnFocus = () => {
+      loadAll(false);
+      setNutritionTick((t) => t + 1);
+    };
+    const syncStorage = () => setNutritionTick((t) => t + 1);
+    window.addEventListener("focus", syncOnFocus);
+    window.addEventListener("storage", syncStorage);
     return () => {
-      window.removeEventListener("focus", syncNutrition);
-      window.removeEventListener("storage", syncNutrition);
+      cancelled = true;
+      window.removeEventListener("focus", syncOnFocus);
+      window.removeEventListener("storage", syncStorage);
     };
   }, []);
 
-  useEffect(() => {
-    Promise.all([
-      api.getRecommendations(),
-      api.getProfile(),
-      api.getNutritionPlan(),
-      api.listWorkouts(),
-      api.listWeights(),
-      api.getExercises(),
-    ])
-      .then(([rec, p, n, logs, w, exList]) => {
-        setData(rec);
-        setProfile(p);
-        setPlan(n);
-        setWorkouts(logs || []);
-        setWeights(w || []);
-        setExercises(exList || []);
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const defaultTodayMeals = useMemo(
+    () => buildDefaultTodayMeals(profile, plan),
+    [profile, plan]
+  );
+
+  const nutrition7Days = useMemo(
+    () => getLast7DaysNutrition(localDateStr(0), defaultTodayMeals),
+    [defaultTodayMeals, nutritionTick]
+  );
 
   const stats = useMemo(() => {
     const cutoffStr = localDateStr(-6);
@@ -227,10 +332,19 @@ export default function Recommendations() {
     () => buildDailyMealTips(todayMeal, nutrition7Days, plan, profile),
     [todayMeal, nutrition7Days, plan, profile]
   );
-  const items = useMemo(
-    () => [...dailyMealTips, ...(data?.items || [])],
-    [dailyMealTips, data]
+  const crossPageTips = useMemo(
+    () => buildLiveCrossPageTips({ profile, stats, workouts, weights, exercises }),
+    [profile, stats, workouts, weights, exercises]
   );
+  const items = useMemo(() => {
+    const merged = [...dailyMealTips, ...(data?.items || []), ...crossPageTips];
+    const seen = new Set();
+    return merged.filter((item) => {
+      if (!item?.id || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }, [dailyMealTips, data, crossPageTips]);
 
   if (loading) return <p>Loading your recommendations...</p>;
   if (error) return <p className="error">{error}</p>;
@@ -276,7 +390,7 @@ export default function Recommendations() {
 
       {data.demo && (
         <p className="rc-notice">
-          Demo mode: recommendations are generated live in your browser from your profile, Workout log, and Progress entries.
+          Demo mode: recommendations are generated live from your Profile, Dashboard targets, Daily Meal intake, Workout Log entries, and Progress logs.
         </p>
       )}
 

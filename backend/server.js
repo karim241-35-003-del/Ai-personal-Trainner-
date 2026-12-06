@@ -343,7 +343,7 @@ app.get("/api/workouts", requireAuth, async (req, res) => {
 
 // POST /api/workouts
 app.post("/api/workouts", requireAuth, async (req, res) => {
-  const { date, exercise_id, sets, reps, weight_kg, notes } = req.body;
+  const { date, exercise_id, exercise_name: bodyExerciseName, sets, reps, weight_kg, notes } = req.body;
   if (!date || !exercise_id || sets == null || reps == null) {
     return res.status(400).json({ detail: "Missing required workout fields." });
   }
@@ -354,7 +354,7 @@ app.post("/api/workouts", requireAuth, async (req, res) => {
     .eq("id", exercise_id)
     .single();
 
-  const exercise_name = ex ? ex.name : exercise_id;
+  const exercise_name = ex ? ex.name : (bodyExerciseName || exercise_id);
 
   const { data, error } = await req.userSupabase
     .from("workouts")
@@ -512,9 +512,10 @@ app.get("/api/recommendations", requireAuth, async (req, res) => {
 
   const items = [];
   const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 7);
+  cutoff.setDate(cutoff.getDate() - 6);
+  const cutoffStr = new Date(cutoff.getTime() - cutoff.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const workoutList = workouts || [];
-  const recent = workoutList.filter((w) => new Date(w.date) >= cutoff);
+  const recentDays = new Set(workoutList.filter((w) => w.date >= cutoffStr).map((w) => w.date)).size;
 
   if (workoutList.length === 0) {
     items.push({
@@ -524,13 +525,13 @@ app.get("/api/recommendations", requireAuth, async (req, res) => {
       detail: "Add what you did in the Workout log so we can adapt your plan.",
       reason: "We have no workout data from you yet.",
     });
-  } else if (recent.length < profile.days_per_week) {
+  } else if (recentDays < profile.days_per_week) {
     items.push({
       id: "more-sessions",
       category: "workout",
       title: "Try to hit your weekly sessions",
-      detail: `You planned ${profile.days_per_week} day(s) a week and logged ${recent.length} in the last 7 days.`,
-      reason: "Regular sessions matter more than a single hard one.",
+      detail: `You planned ${profile.days_per_week} day(s) a week and trained ${recentDays} day(s) in the last 7 days.`,
+      reason: "Regular training days matter more than a single hard one.",
     });
   } else {
     items.push({
@@ -538,7 +539,7 @@ app.get("/api/recommendations", requireAuth, async (req, res) => {
       category: "workout",
       title: "You are on track with your sessions",
       detail: "Keep going. When reps feel easy, add a little weight or a few reps.",
-      reason: `You logged ${recent.length} session(s) in the last 7 days.`,
+      reason: `You trained ${recentDays} day(s) in the last 7 days.`,
     });
   }
 

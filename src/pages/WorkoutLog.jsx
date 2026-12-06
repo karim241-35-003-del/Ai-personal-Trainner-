@@ -1,8 +1,10 @@
 //Test commit by Arik
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import { EXERCISES as REQUIRED_EXERCISES } from "../api/mock.js";
 import { EQUIPMENT, WORKOUT_LIMITS } from "../constants.js";
+import { detectInjuries, getExerciseContraindication } from "../utils/injuryRules.js";
 import "../styles/trainer-pages.css";
 import "../styles/workout-log.css";
 
@@ -14,11 +16,62 @@ function today() {
 
 const LOWER_MUSCLES = new Set(["legs", "glutes", "calves", "hamstrings", "quads"]);
 const MUSCLE_ORDER = ["chest", "back", "shoulders", "arms", "core", "legs", "glutes"];
+const GYM_ONLY_ROUTINES = new Set(["gym_beginner", "intermediate_split"]);
 
 function getBodyPart(ex) {
   if (!ex) return "upper";
   if (ex.body_part === "upper" || ex.body_part === "lower") return ex.body_part;
   return LOWER_MUSCLES.has((ex.muscle_group || "").toLowerCase()) ? "lower" : "upper";
+}
+
+function matchesProfileSetup(ex, profile) {
+  if (!profile) return true;
+  const loc = profile.location || "home";
+  const equip = Array.isArray(profile.equipment) && profile.equipment.length
+    ? profile.equipment
+    : ["bodyweight"];
+  const available = new Set([...equip, "bodyweight"]);
+  if (loc === "gym" && (available.has("gym_machines") || available.has("dumbbell") || available.has("barbell"))) {
+    available.add("barbell");
+  }
+
+  if (loc === "home") {
+    if (ex.location === "gym" || GYM_ONLY_ROUTINES.has(ex.routine_type)) return false;
+  }
+
+  const reqEquip = Array.isArray(ex.equipment) && ex.equipment.length ? ex.equipment : ["bodyweight"];
+  return reqEquip.some((eq) => available.has(eq));
+}
+
+function profileMatchScore(ex, profile) {
+  if (!profile) return 0;
+  let score = 0;
+  const loc = profile.location || "home";
+  const level = profile.fitness_level === "advanced" ? "intermediate" : (profile.fitness_level || "beginner");
+  if (ex.location === loc) score += 4;
+  else if (!ex.location && loc === "gym" && ex.routine_type === "intermediate_split") score += 3;
+  if (ex.level === level) score += 2;
+  if (ex.routine_type) score += 1;
+  return score;
+}
+
+function dedupeExercises(list, profile) {
+  const byName = new Map();
+  for (const ex of list) {
+    const key = (ex.name || "").trim().toLowerCase();
+    if (!key) continue;
+    const prev = byName.get(key);
+    if (!prev) {
+      byName.set(key, ex);
+      continue;
+    }
+    const curScore = profileMatchScore(ex, profile);
+    const prevScore = profileMatchScore(prev, profile);
+    if (curScore > prevScore || (curScore === prevScore && (ex.id || "").length < (prev.id || "").length)) {
+      byName.set(key, ex);
+    }
+  }
+  return [...byName.values()];
 }
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
@@ -46,7 +99,9 @@ function validate(f) {
 }
 
 export default function WorkoutLog() {
-  const [exercises, setExercises] = useState([]);
+  const [allExercises, setAllExercises] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [showAllExercises, setShowAllExercises] = useState(false);
   const [entries, setEntries] = useState([]);
   const [bodyPart, setBodyPart] = useState("upper");
   const [muscleFilter, setMuscleFilter] = useState("all");
@@ -60,30 +115,63 @@ export default function WorkoutLog() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.getExercises(), api.listWorkouts()])
-      .then(([list, logs]) => {
+    let cancelled = false;
+    Promise.all([
+      api.getExercises(),
+      api.listWorkouts(),
+      api.getProfile().catch(() => null),
+    ])
+      .then(([list, logs, prof]) => {
+        if (cancelled) return;
         const byId = new Map((list || []).map((ex) => [ex.id, ex]));
         const merged = [...(list || [])];
         for (const req of REQUIRED_EXERCISES) {
           if (!byId.has(req.id)) merged.push(req);
         }
-        setExercises(merged);
+        setAllExercises(merged);
         setEntries(logs);
-        const firstUpper = merged.find((ex) => getBodyPart(ex) === "upper") || merged[0];
-        if (firstUpper) {
-          setBodyPart(getBodyPart(firstUpper));
-          setForm((f) => ({ ...f, exercise_id: firstUpper.id }));
-        }
+        setProfile(prof || null);
       })
-      .catch((err) => setServerError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setServerError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    const refreshProfile = () => {
+      api.getProfile().then((p) => { if (!cancelled) setProfile(p || null); }).catch(() => {});
+    };
+    window.addEventListener("focus", refreshProfile);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshProfile);
+    };
   }, []);
+
+  const exercises = useMemo(() => {
+    const filtered = !showAllExercises && profile
+      ? allExercises.filter((ex) => matchesProfileSetup(ex, profile))
+      : allExercises;
+    return dedupeExercises(filtered, profile);
+  }, [allExercises, profile, showAllExercises]);
 
   const exerciseById = useMemo(() => {
     const map = new Map();
-    for (const ex of exercises) map.set(ex.id, ex);
+    for (const ex of allExercises) map.set(ex.id, ex);
     return map;
-  }, [exercises]);
+  }, [allExercises]);
+
+  useEffect(() => {
+    if (exercises.length === 0) return;
+    if (!exercises.some((ex) => ex.id === form.exercise_id)) {
+      const preferred = exercises.find((ex) => getBodyPart(ex) === bodyPart) || exercises[0];
+      if (preferred) {
+        setBodyPart(getBodyPart(preferred));
+        setForm((f) => ({ ...f, exercise_id: preferred.id }));
+      }
+    }
+  }, [exercises, form.exercise_id, bodyPart]);
 
   const upperExercises = useMemo(
     () => exercises.filter((ex) => getBodyPart(ex) === "upper"),
@@ -133,6 +221,11 @@ export default function WorkoutLog() {
   }, [availableMuscles, filteredExercises]);
 
   const selectedExercise = exerciseById.get(form.exercise_id) || null;
+  const detectedInjuries = useMemo(() => detectInjuries(profile?.limitations), [profile?.limitations]);
+  const selectedContraindication = useMemo(
+    () => (selectedExercise ? getExerciseContraindication(selectedExercise.id, detectedInjuries) : null),
+    [selectedExercise, detectedInjuries]
+  );
 
   const selectBodyPart = (nextPart) => {
     setSaved("");
@@ -190,6 +283,7 @@ export default function WorkoutLog() {
     try {
       const entry = await api.addWorkout({
         ...form,
+        exercise_name: selectedExercise?.name,
         sets: Number(form.sets),
         reps: Number(form.reps),
         weight_kg: Number(form.weight_kg),
@@ -250,10 +344,32 @@ export default function WorkoutLog() {
 
       <form className="wl-card" onSubmit={onSubmit} noValidate>
         <div className="wl-card-head">
-          <h2>Log a workout</h2>
-          <span className="muted" style={{ fontSize: "13px" }}>
-            {bodyPart === "upper" ? "Upper Body Exercises" : "Lower Body Exercises"}
-          </span>
+          <div>
+            <h2>Log a workout</h2>
+            <span className="muted" style={{ fontSize: "13px" }}>
+              {profile ? (
+                <>
+                  {showAllExercises ? "Showing full library" : "Filtered for your Profile"}:{" "}
+                  <strong>{profile.location === "gym" ? "At a gym" : "At home"}</strong> ·{" "}
+                  <strong>{(profile.equipment || ["bodyweight"]).map(eqLabel).join(", ")}</strong>{" "}
+                  (<Link to="/profile">Edit</Link>)
+                </>
+              ) : (
+                <>
+                  Showing all exercises · <Link to="/profile">Complete Profile</Link> to filter by location &amp; equipment
+                </>
+              )}
+            </span>
+          </div>
+          {profile && (
+            <button
+              type="button"
+              className="wl-chip-btn"
+              onClick={() => setShowAllExercises((v) => !v)}
+            >
+              {showAllExercises ? "Use Profile Filter" : `Show All (${dedupeExercises(allExercises, profile).length})`}
+            </button>
+          )}
         </div>
 
         <span className="wl-section-label">1. Select Body Part</span>
@@ -373,6 +489,12 @@ export default function WorkoutLog() {
                   <span className="wl-meta-tag" key={eq}>{eqLabel(eq)}</span>
                 ))}
               </div>
+            )}
+            {selectedContraindication?.isContraindicated && (
+              <p className="notice" style={{ marginTop: 6, marginBottom: 0, fontSize: "12.5px" }}>
+                <strong>⚠️ Safety notice ({selectedContraindication.matchedInjuries.join(", ")}):</strong>{" "}
+                {selectedContraindication.reason}
+              </p>
             )}
             {errors.exercise_id && <span className="error">{errors.exercise_id}</span>}
           </label>

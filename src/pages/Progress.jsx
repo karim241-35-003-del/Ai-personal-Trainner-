@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
-import { WEIGHT_LIMITS } from "../constants.js";
-import { getLast7DaysNutrition } from "../data/foodCatalog.js";
+import { GOALS, WEIGHT_LIMITS } from "../constants.js";
+import { buildDefaultTodayMeals, getLast7DaysNutrition } from "../data/foodCatalog.js";
 import "../styles/progress-pages.css";
+
+const GOAL_SHORT = {
+  lose: "Weight loss",
+  maintain: "Weight maintain",
+  gain: "Weight gain",
+};
 
 // Today's date as YYYY-MM-DD in the user's own timezone (not UTC).
 function today() {
@@ -248,7 +254,7 @@ export default function Progress() {
   const [workouts, setWorkouts] = useState([]);
   const [profile, setProfile] = useState(null);
   const [plan, setPlan] = useState(null);
-  const [nutrition7Days, setNutrition7Days] = useState(() => getLast7DaysNutrition(today()));
+  const [nutritionTick, setNutritionTick] = useState(0);
   const [hoveredNutDate, setHoveredNutDate] = useState(null);
   const [date, setDate] = useState(today());
   const [kg, setKg] = useState("");
@@ -259,31 +265,53 @@ export default function Progress() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      api.listWeights(),
-      api.listWorkouts(),
-      api.getProfile(),
-      api.getNutritionPlan().catch(() => null),
-    ])
-      .then(([w, logs, p, n]) => {
-        setWeights(w);
-        setWorkouts(logs);
-        setProfile(p);
-        setPlan(n);
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+    let cancelled = false;
+    const loadAll = (initial = false) => {
+      Promise.all([
+        api.listWeights(),
+        api.listWorkouts(),
+        api.getProfile(),
+        api.getNutritionPlan().catch(() => null),
+      ])
+        .then(([w, logs, p, n]) => {
+          if (cancelled) return;
+          setWeights(w);
+          setWorkouts(logs);
+          setProfile(p);
+          setPlan(n);
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err.message);
+        })
+        .finally(() => {
+          if (!cancelled && initial) setLoading(false);
+        });
+    };
 
-  useEffect(() => {
-    const syncNutrition = () => setNutrition7Days(getLast7DaysNutrition(today()));
-    window.addEventListener("focus", syncNutrition);
-    window.addEventListener("storage", syncNutrition);
+    loadAll(true);
+    const syncOnFocus = () => {
+      loadAll(false);
+      setNutritionTick((t) => t + 1);
+    };
+    const syncStorage = () => setNutritionTick((t) => t + 1);
+    window.addEventListener("focus", syncOnFocus);
+    window.addEventListener("storage", syncStorage);
     return () => {
-      window.removeEventListener("focus", syncNutrition);
-      window.removeEventListener("storage", syncNutrition);
+      cancelled = true;
+      window.removeEventListener("focus", syncOnFocus);
+      window.removeEventListener("storage", syncStorage);
     };
   }, []);
+
+  const defaultTodayMeals = useMemo(
+    () => buildDefaultTodayMeals(profile, plan),
+    [profile, plan]
+  );
+
+  const nutrition7Days = useMemo(
+    () => getLast7DaysNutrition(today(), defaultTodayMeals),
+    [defaultTodayMeals, nutritionTick]
+  );
 
   const byDate = useMemo(() => [...weights].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), [weights]);
 
@@ -301,19 +329,26 @@ export default function Progress() {
       count: new Set(workouts.filter((w) => weekStart(w.date) === s).map((w) => w.date)).size,
     }));
   }, [workouts]);
-  const maxCount = Math.max(1, ...weeks.map((w) => w.count));
+  const targetDaysPerWeek = profile?.days_per_week ? Number(profile.days_per_week) : null;
+  const thisWeekDays = weeks[weeks.length - 1]?.count ?? 0;
+  const maxCount = Math.max(1, targetDaysPerWeek || 0, ...weeks.map((w) => w.count));
 
   const totalVolume = workouts.reduce((sum, w) => sum + w.sets * w.reps * w.weight_kg, 0);
   const activeDays = new Set(workouts.map((w) => w.date)).size;
 
-  const latestWeight = byDate.length ? byDate[byDate.length - 1].weight_kg : null;
-  const initialWeight = byDate.length ? byDate[0].weight_kg : null;
-  const change = byDate.length >= 2 ? latestWeight - initialWeight : null;
+  const profileWeight = profile?.weight != null ? Number(profile.weight) : null;
+  const latestWeight = byDate.length ? byDate[byDate.length - 1].weight_kg : profileWeight;
+  const startingWeight = profileWeight ?? (byDate.length ? byDate[0].weight_kg : null);
+  const baselineWeight = byDate.length >= 2
+    ? byDate[0].weight_kg
+    : (byDate.length === 1 && profileWeight !== null ? profileWeight : null);
+  const change = baselineWeight !== null && latestWeight !== null ? latestWeight - baselineWeight : null;
 
   const currentBMI = latestWeight !== null ? computeBMI(latestWeight, profile?.height) : null;
-  const initialBMI = initialWeight !== null ? computeBMI(initialWeight, profile?.height) : null;
-  const bmiChange = (currentBMI && initialBMI && byDate.length >= 2)
-    ? Math.round((currentBMI.value - initialBMI.value) * 10) / 10
+  const startingBMI = startingWeight !== null ? computeBMI(startingWeight, profile?.height) : null;
+  const baselineBMI = baselineWeight !== null ? computeBMI(baselineWeight, profile?.height) : null;
+  const bmiChange = (currentBMI && baselineBMI && change !== null)
+    ? Math.round((currentBMI.value - baselineBMI.value) * 10) / 10
     : null;
 
   const previewBMI = kg && !Number.isNaN(Number(kg)) && Number(kg) > 0
@@ -328,8 +363,9 @@ export default function Progress() {
     const avgCal = count ? Math.round(totalCal / count) : 0;
     const avgProt = count ? Math.round((totalProt / count) * 10) / 10 : 0;
     const calTarget = plan?.daily_calorie_target || 2200;
-    const protTargetMax = plan?.protein_max_g || (profile?.weight ? Math.round(Number(profile.weight) * 2) : 140);
-    const protTargetMin = plan?.protein_min_g || (profile?.weight ? Math.round(Number(profile.weight) * 1.5) : 105);
+    const active = profile?.activity !== "sedentary";
+    const protTargetMax = plan?.protein_max_g || (profile?.weight ? Math.round(Number(profile.weight) * (active ? 2 : 1)) : 140);
+    const protTargetMin = plan?.protein_min_g || (profile?.weight ? Math.round(Number(profile.weight) * (active ? 1.5 : 1)) : 105);
     const maxCal = Math.max(calTarget, ...nutrition7Days.map((d) => d.calories), 100);
     const maxProt = Math.max(protTargetMax, ...nutrition7Days.map((d) => d.protein), 10);
     const activeDay =
@@ -406,7 +442,13 @@ export default function Progress() {
           <span className="stat-title">Current weight</span>
           <span className="stat-value">{latestWeight !== null ? latestWeight : "-"}</span>
           <span className="stat-unit">
-            {currentBMI ? `kg • BMI ${currentBMI.value} (${currentBMI.category})` : "kg"}
+            {latestWeight === null
+              ? "Add weight in Profile or below"
+              : byDate.length === 0
+                ? `kg (from Profile)${currentBMI ? ` • BMI ${currentBMI.value}` : ""}`
+                : currentBMI
+                  ? `kg • BMI ${currentBMI.value} (${currentBMI.category})`
+                  : "kg"}
           </span>
         </div>
 
@@ -429,18 +471,67 @@ export default function Progress() {
           <span className="stat-value">{change === null ? "-" : `${change > 0 ? "+" : ""}${change.toFixed(1)}`}</span>
           <span className="stat-unit">
             {change === null
-              ? "Need 2+ entries"
+              ? startingWeight !== null
+                ? `Starting: ${startingWeight} kg`
+                : "Need 2+ entries"
               : bmiChange !== null
-                ? `kg (${bmiChange > 0 ? "+" : ""}${bmiChange.toFixed(1)} BMI points)`
-                : "kg since first entry"}
+                ? `kg (${bmiChange > 0 ? "+" : ""}${bmiChange.toFixed(1)} BMI${byDate.length === 1 ? " vs Profile" : ""})`
+                : `kg ${byDate.length === 1 ? "vs Profile starting weight" : "since first entry"}`}
           </span>
         </div>
 
         <div className="pg-stat">
-          <span className="stat-title">Training days logged</span>
-          <span className="stat-value">{activeDays}</span>
-          <span className="stat-unit">{Math.round(totalVolume)} kg total lifted</span>
+          <span className="stat-title">Workout consistency</span>
+          <span className="stat-value">
+            {targetDaysPerWeek ? `${thisWeekDays} / ${targetDaysPerWeek}` : activeDays}
+          </span>
+          <span className="stat-unit">
+            {targetDaysPerWeek
+              ? `days this week · ${activeDays} total (${Math.round(totalVolume)} kg)`
+              : `${Math.round(totalVolume)} kg total lifted`}
+          </span>
         </div>
+      </div>
+
+      {/* Synced Profile & Dashboard Targets Strip */}
+      <div className="pg-card" style={{ padding: "16px 22px" }}>
+        <div className="pg-card-head" style={{ marginBottom: 12, paddingBottom: 10 }}>
+          <h2 style={{ fontSize: 16 }}>Synced Profile &amp; Target Goals</h2>
+          <Link className="rc-action-link" to="/profile">Edit Profile →</Link>
+        </div>
+        {profile ? (
+          <div className="pg-nutrition-summary" style={{ marginBottom: 0 }}>
+            <div className="pg-nut-stat">
+              <span className="pg-nut-lbl">Starting Weight (Profile)</span>
+              <span className="pg-nut-val">
+                {startingWeight !== null ? `${startingWeight} kg` : "-"}
+                {startingBMI ? ` • BMI ${startingBMI.value}` : ""}
+              </span>
+            </div>
+            <div className="pg-nut-stat">
+              <span className="pg-nut-lbl">Target Goal</span>
+              <span className="pg-nut-val">
+                {GOAL_SHORT[profile.goal] || GOALS.find((g) => g.value === profile.goal)?.label || profile.goal}
+              </span>
+            </div>
+            <div className="pg-nut-stat">
+              <span className="pg-nut-lbl">Dashboard Daily Targets</span>
+              <span className="pg-nut-val">
+                {plan ? `${plan.daily_calorie_target} kcal • ${plan.protein_min_g === plan.protein_max_g ? `${plan.protein_min_g}g` : `${plan.protein_min_g}–${plan.protein_max_g}g`} P` : "-"}
+              </span>
+            </div>
+            <div className="pg-nut-stat">
+              <span className="pg-nut-lbl">Weekly Workout Goal</span>
+              <span className="pg-nut-val">
+                {targetDaysPerWeek ? `${thisWeekDays} / ${targetDaysPerWeek} days this week` : `${activeDays} active days`}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>
+            <Link to="/profile">Complete your Profile</Link> to sync starting weight, BMI, target goals, and weekly workout consistency.
+          </p>
+        )}
       </div>
 
       <form className="pg-card" onSubmit={onSubmit} noValidate>
@@ -529,6 +620,11 @@ export default function Progress() {
       <div className="pg-card">
         <div className="pg-card-head">
           <h2>Training days per week (last 6 weeks)</h2>
+          {targetDaysPerWeek && (
+            <span className="pg-hover-pill">
+              Weekly Target: {targetDaysPerWeek} day{targetDaysPerWeek === 1 ? "" : "s"}/week (This week: {thisWeekDays}/{targetDaysPerWeek})
+            </span>
+          )}
         </div>
 
         {workouts.length === 0 ? (

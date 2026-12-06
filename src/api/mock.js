@@ -1337,8 +1337,11 @@ function buildRecommendations(profile, plan, workouts, weights) {
     `and you train ${profile.location === "gym" ? "at a gym" : "at home"}. ` +
     `So your plan uses ${plan.daily_calorie_target} kcal and ${plan.protein_min_g} to ${plan.protein_max_g} g protein per day.`;
 
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
-  const recent = workouts.filter((w) => new Date(w.date) >= cutoff);
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - 6);
+  const cutoffStr = new Date(cutoffDate.getTime() - cutoffDate.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const recent = workouts.filter((w) => w.date >= cutoffStr);
+  const recentDays = new Set(recent.map((w) => w.date)).size;
 
   const detected = detectInjuries(profile.limitations);
   if (detected.length > 0) {
@@ -1360,14 +1363,14 @@ function buildRecommendations(profile, plan, workouts, weights) {
     items.push({ id: "start-logging", category: "workout", title: "Log your first workout",
       detail: "Add what you did in the Workout log so we can adapt your plan.",
       reason: "We have no workout data from you yet." });
-  } else if (recent.length < profile.days_per_week) {
+  } else if (recentDays < profile.days_per_week) {
     items.push({ id: "more-sessions", category: "workout", title: "Try to hit your weekly sessions",
-      detail: `You planned ${profile.days_per_week} day(s) a week and logged ${recent.length} in the last 7 days.`,
-      reason: "Regular sessions matter more than a single hard one." });
+      detail: `You planned ${profile.days_per_week} day(s) a week and trained ${recentDays} day(s) in the last 7 days.`,
+      reason: "Regular training days matter more than a single hard one." });
   } else {
     items.push({ id: "on-track", category: "workout", title: "You are on track with your sessions",
       detail: "Keep going. When reps feel easy, add a little weight or a few reps.",
-      reason: `You logged ${recent.length} session(s) in the last 7 days.` });
+      reason: `You trained ${recentDays} day(s) in the last 7 days.` });
   }
 
   const sorted = [...weights].sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -1393,6 +1396,125 @@ function buildRecommendations(profile, plan, workouts, weights) {
 }
 
 
+function buildMockFormFeedback(ex) {
+  const key = `${ex.id || ""} ${ex.name || ""}`.toLowerCase();
+  const base = {
+    demo: true,
+    exercise_id: ex.id,
+    exercise_name: ex.name,
+    disclaimer: "Simulated demo feedback (backend pose detection is off).",
+  };
+
+  if (key.includes("squat") || key.includes("lunge") || key.includes("leg") || key.includes("calf") || key.includes("adductor")) {
+    return {
+      ...base,
+      score: 76,
+      good_points: ["Torso stays balanced over mid-foot", "Head and gaze remain neutral"],
+      issues: [
+        {
+          body_part: "Knees",
+          message: "Depth is slightly shallow above parallel. Sit back and lower smoothly until thighs are parallel to the floor.",
+        },
+      ],
+      measurements: [
+        { check_id: "knee_angle", body_part: "Knee Flexion", side: "left", angle_deg: 108, range: [80, 100], status: "high" },
+        { check_id: "hip_angle", body_part: "Hip Hinge", side: "left", angle_deg: 82, range: [70, 95], status: "ok" },
+      ],
+    };
+  }
+
+  if (key.includes("push") || key.includes("plank") || key.includes("dip") || key.includes("fly") || key.includes("chest")) {
+    return {
+      ...base,
+      score: 74,
+      good_points: ["Wrists and shoulders stay stacked cleanly", "Steady control through the movement"],
+      issues: [
+        {
+          body_part: "Hips",
+          message: "Hips are sagging slightly toward the floor. Squeeze your glutes and brace your core to keep a straight line.",
+        },
+        {
+          body_part: "Elbows",
+          message: "Elbows stop a little high. Lower smoothly for fuller range of motion.",
+        },
+      ],
+      measurements: [
+        { check_id: "hip_alignment", body_part: "Hip / Body Line", side: "left", angle_deg: 161, range: [170, 180], status: "low" },
+        { check_id: "elbow_angle", body_part: "Elbow Bend", side: "left", angle_deg: 106, range: [75, 95], status: "high" },
+      ],
+    };
+  }
+
+  if (key.includes("curl")) {
+    return {
+      ...base,
+      score: 79,
+      good_points: ["Wrist alignment stays neutral under load", "Controlled peak contraction"],
+      issues: [
+        {
+          body_part: "Elbows",
+          message: "Elbows drift slightly forward at the top. Pin your upper arms to your sides to isolate the biceps.",
+        },
+      ],
+      measurements: [
+        { check_id: "elbow_angle", body_part: "Elbow Flexion", side: "left", angle_deg: 46, range: [35, 55], status: "ok" },
+        { check_id: "shoulder_angle", body_part: "Shoulder Drift", side: "left", angle_deg: 28, range: [0, 18], status: "high" },
+      ],
+    };
+  }
+
+  if (key.includes("row") || key.includes("pull") || key.includes("lat") || key.includes("chin")) {
+    return {
+      ...base,
+      score: 78,
+      good_points: ["Neutral head and neck alignment", "Even pull path on both sides"],
+      issues: [
+        {
+          body_part: "Upper Back",
+          message: "Drive your elbows slightly further back and pinch your shoulder blades together at peak contraction.",
+        },
+      ],
+      measurements: [
+        { check_id: "elbow_angle", body_part: "Elbow Pull", side: "left", angle_deg: 102, range: [75, 95], status: "high" },
+        { check_id: "hip_angle", body_part: "Torso Hinge", side: "left", angle_deg: 54, range: [45, 65], status: "ok" },
+      ],
+    };
+  }
+
+  if (key.includes("shoulder") || key.includes("raise") || key.includes("overhead")) {
+    return {
+      ...base,
+      score: 75,
+      good_points: ["Even press path on both sides", "Controlled lockout alignment"],
+      issues: [
+        {
+          body_part: "Lower Back",
+          message: "Ribs flare slightly at lockout. Brace your core and tuck your ribs down to keep a neutral spine.",
+        },
+      ],
+      measurements: [
+        { check_id: "shoulder_angle", body_part: "Shoulder Press", side: "left", angle_deg: 162, range: [165, 180], status: "low" },
+        { check_id: "elbow_angle", body_part: "Elbow Alignment", side: "left", angle_deg: 158, range: [150, 175], status: "ok" },
+      ],
+    };
+  }
+
+  return {
+    ...base,
+    score: 80,
+    good_points: ["Torso stays steady through the movement", "Balanced joint alignment from head to hips"],
+    issues: [
+      {
+        body_part: "Core",
+        message: "Brace your core slightly firmer before initiating the rep to keep your spine neutral.",
+      },
+    ],
+    measurements: [
+      { check_id: "hip_angle", body_part: "Hip Alignment", side: "left", angle_deg: 168, range: [165, 180], status: "ok" },
+    ],
+  };
+}
+
 export const api = {
   async getExercises() {
     await wait(150);
@@ -1401,23 +1523,15 @@ export const api = {
       ...e,
     }));
   },
-  // Demo only: the photo is NOT analysed. The result is a fixed sample so the page can be tested.
+  // Demo only: the photo is NOT analysed by MediaPipe; returns exercise-specific simulated feedback.
   async checkForm(form) {
-    await wait(900);
+    await wait(700);
     const id = form.get("exercise_id");
+    const file = form.get("file");
     const ex = EXERCISES.find((e) => e.id === id);
     if (!ex) throw new Error("Choose an exercise first.");
-    return {
-      demo: true,
-      exercise_id: ex.id,
-      exercise_name: ex.name,
-      score: 68,
-      good_points: ["Torso stays steady through the movement"],
-      issues: [
-        { body_part: "Knees", message: "Knees move inward at the bottom. Push them out in line with your toes." },
-        { body_part: "Back", message: "Lower back rounds slightly. Brace your core before each rep." },
-      ],
-    };
+    if (!file) throw new Error("Choose a photo of yourself doing the exercise.");
+    return buildMockFormFeedback(ex);
   },
   async listWorkouts() {
     await wait(150);

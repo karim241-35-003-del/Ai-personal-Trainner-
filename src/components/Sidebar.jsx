@@ -119,21 +119,21 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
           {user ? (
             <>
               <NavLink
-                to="/dashboard"
-                onClick={onCloseMobile}
-                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-              >
-                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
-                <span>Dashboard</span>
-              </NavLink>
-
-              <NavLink
                 to="/profile"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
                 <span className="sidebar-icon"><NavIcon name="profile" /></span>
                 <span>Profile</span>
+              </NavLink>
+
+              <NavLink
+                to="/dashboard"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="dashboard" /></span>
+                <span>Dashboard</span>
               </NavLink>
 
               <NavLink
@@ -173,6 +173,15 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
               </NavLink>
 
               <NavLink
+                to="/daily-meal"
+                onClick={onCloseMobile}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+              >
+                <span className="sidebar-icon"><NavIcon name="diet" /></span>
+                <span>Daily Meal</span>
+              </NavLink>
+
+              <NavLink
                 to="/progress"
                 onClick={onCloseMobile}
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
@@ -188,15 +197,6 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
               >
                 <span className="sidebar-icon"><NavIcon name="muscle" /></span>
                 <span>Tips</span>
-              </NavLink>
-
-              <NavLink
-                to="/daily-meal"
-                onClick={onCloseMobile}
-                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-              >
-                <span className="sidebar-icon"><NavIcon name="diet" /></span>
-                <span>Daily Meal</span>
               </NavLink>
             </>
           ) : (

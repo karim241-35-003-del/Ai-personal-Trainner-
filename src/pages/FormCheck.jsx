@@ -1,11 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { api, USE_MOCK } from "../api/client.js";
+import { api } from "../api/client.js";
+import { EXERCISES as LOCAL_EXERCISES } from "../api/mock.js";
 import { PHOTO_MAX_MB } from "../constants.js";
 import FormFixCard from "../components/FormFixCard.jsx";
 import PoseComparisonView from "../components/PoseComparisonView.jsx";
 import "../styles/trainer-pages.css";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png"]);
+const CATEGORY_GROUPS = ["Bodyweight", "Home", "Gym"];
+const CATEGORY_RANK = { Bodyweight: 0, Home: 1, Gym: 2 };
+
+function getExerciseCategory(ex) {
+  const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
+  if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return "Gym";
+  if (ex.location === "home" || eq.includes("dumbbell")) return "Home";
+  return "Bodyweight";
+}
+
+function normalizeExercises(list) {
+  // Deduplicate by normalized name, preferring canonical/shorter IDs
+  const byName = new Map();
+  for (const ex of list || []) {
+    const key = (ex.name || "").trim().toLowerCase();
+    if (!key) continue;
+    const existing = byName.get(key);
+    if (!existing || (ex.id || "").length < (existing.id || "").length) {
+      byName.set(key, ex);
+    }
+  }
+  return [...byName.values()].sort((a, b) => {
+    const ra = CATEGORY_RANK[getExerciseCategory(a)];
+    const rb = CATEGORY_RANK[getExerciseCategory(b)];
+    if (ra !== rb) return ra - rb;
+    return (a.name || "").localeCompare(b.name || "");
+  });
+}
 
 // TEAM DECISION placeholder: score cut-offs for the verdict text. Set with the trainer.
 function verdictFor(score) {
@@ -28,35 +57,25 @@ export default function FormCheck() {
   const requestIdRef = useRef(0);
 
   useEffect(() => {
+    let cancelled = false;
     api.getExercises()
+      .catch((err) => {
+        if (err?.status === 401) throw err;
+        return LOCAL_EXERCISES;
+      })
       .then((list) => {
-        // Deduplicate by normalized name, preferring canonical/shorter IDs
-        const byName = new Map();
-        for (const ex of list || []) {
-          const key = (ex.name || "").trim().toLowerCase();
-          if (!key) continue;
-          const existing = byName.get(key);
-          if (!existing || (ex.id || "").length < (existing.id || "").length) {
-            byName.set(key, ex);
-          }
-        }
-        const categoryRank = (ex) => {
-          const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
-          if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return 2; // Gym
-          if (ex.location === "home" || eq.includes("dumbbell")) return 1; // Home
-          return 0; // Bodyweight
-        };
-        const deduped = [...byName.values()].sort((a, b) => {
-          const ra = categoryRank(a);
-          const rb = categoryRank(b);
-          if (ra !== rb) return ra - rb;
-          return (a.name || "").localeCompare(b.name || "");
-        });
+        if (cancelled) return;
+        const deduped = normalizeExercises(list);
         setExercises(deduped);
         if (deduped[0]) setExerciseId(deduped[0].id);
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, []);
 
   // Show the chosen photo, and free the preview URL when it changes.
@@ -108,7 +127,6 @@ export default function FormCheck() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (USE_MOCK) return;
     setError("");
     setResult(null);
     if (!exerciseId) { setError("Choose an exercise."); return; }
@@ -137,64 +155,48 @@ export default function FormCheck() {
       <h1>Form check</h1>
       <p className="muted">Upload one photo of yourself doing an exercise. We check your posture and point out what to fix.</p>
 
-      {USE_MOCK ? (
-        <p className="notice" role="status">
-          Form check uses real photo analysis, so it needs the backend running. Turn off demo mode to use it.
-        </p>
-      ) : (
-        <>
-          <div className="card">
-            <h2>How to take a good photo</h2>
-            <ul className="tips">
-              <li>Stand side-on to the camera, so the whole body is visible from head to feet.</li>
-              <li>Use good light, and keep the phone at waist height.</li>
-              <li>Take the photo at the lowest or most difficult point of the movement.</li>
-            </ul>
-          </div>
+      <div className="card">
+        <h2>How to take a good photo</h2>
+        <ul className="tips">
+          <li>Stand side-on to the camera, so the whole body is visible from head to feet.</li>
+          <li>Use good light, and keep the phone at waist height.</li>
+          <li>Take the photo at the lowest or most difficult point of the movement.</li>
+        </ul>
+      </div>
 
-          <form className="card" onSubmit={onSubmit} noValidate>
-            <label>Exercise
-              <select value={exerciseId} onChange={onExerciseChange}>
-                {(() => {
-                  const getCat = (ex) => {
-                    const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
-                    if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return "Gym";
-                    if (ex.location === "home" || eq.includes("dumbbell")) return "Home";
-                    return "Bodyweight";
-                  };
-                  return ["Bodyweight", "Home", "Gym"].map((group) => {
-                    const items = exercises.filter((ex) => getCat(ex) === group);
-                    if (items.length === 0) return null;
-                    return (
-                      <optgroup key={group} label={group}>
-                        {items.map((x) => (
-                          <option key={x.id} value={x.id}>{x.name}</option>
-                        ))}
-                      </optgroup>
-                    );
-                  });
-                })()}
-              </select>
-            </label>
-            <label>Photo (JPG or PNG, up to {PHOTO_MAX_MB} MB)
-              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" onChange={onFile} />
-            </label>
-            {preview && <img className="photo-preview" src={preview} alt="Your selected photo" />}
+      <form className="card" onSubmit={onSubmit} noValidate>
+        <label>Exercise
+          <select value={exerciseId} onChange={onExerciseChange}>
+            {CATEGORY_GROUPS.map((group) => {
+              const items = exercises.filter((ex) => getExerciseCategory(ex) === group);
+              if (items.length === 0) return null;
+              return (
+                <optgroup key={group} label={group}>
+                  {items.map((x) => (
+                    <option key={x.id} value={x.id}>{x.name}</option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+        </label>
+        <label>Photo (JPG or PNG, up to {PHOTO_MAX_MB} MB)
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" onChange={onFile} />
+        </label>
+        {preview && <img className="photo-preview" src={preview} alt="Your selected photo" />}
 
-            {error && <p className="error" role="alert">{error}</p>}
-            <div className="form-actions">
-              <button className="btn" disabled={busy}>{busy ? "Checking your form..." : "Check my form"}</button>
-              {file && (
-                <button type="button" className="btn-outline" onClick={onRemovePhoto} disabled={busy}>
-                  Remove photo
-                </button>
-              )}
-            </div>
-          </form>
-        </>
-      )}
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button className="btn" disabled={busy}>{busy ? "Checking your form..." : "Check my form"}</button>
+          {file && (
+            <button type="button" className="btn-outline" onClick={onRemovePhoto} disabled={busy}>
+              Remove photo
+            </button>
+          )}
+        </div>
+      </form>
 
-      {!USE_MOCK && result && (
+      {result && (
         <div className="card">
           <h2>Result for {result.exercise_name}</h2>
           <div className="score-box">
