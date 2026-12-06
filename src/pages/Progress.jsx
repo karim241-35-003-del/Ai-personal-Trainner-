@@ -279,9 +279,11 @@ export default function Progress() {
     const syncNutrition = () => setNutrition7Days(getLast7DaysNutrition(today()));
     window.addEventListener("focus", syncNutrition);
     window.addEventListener("storage", syncNutrition);
+    window.addEventListener("daily-meal-updated", syncNutrition);
     return () => {
       window.removeEventListener("focus", syncNutrition);
       window.removeEventListener("storage", syncNutrition);
+      window.removeEventListener("daily-meal-updated", syncNutrition);
     };
   }, []);
 

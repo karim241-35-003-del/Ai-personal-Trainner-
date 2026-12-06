@@ -6,9 +6,35 @@ import {
   FOOD_CATEGORIES,
   MEAL_SLOTS,
   calculateFoodCalories,
+  createFoodFallbackSvg,
   getDefaultSampleMeals,
+  getFoodMedia,
 } from "../data/foodCatalog.js";
 import "../styles/daily-meal.css";
+
+function FoodImage({ src, alt, emoji, bg, className }) {
+  const fallbackSrc = useMemo(
+    () => createFoodFallbackSvg(emoji, bg, alt),
+    [emoji, bg, alt]
+  );
+  const [imgSrc, setImgSrc] = useState(src || fallbackSrc);
+
+  useEffect(() => {
+    setImgSrc(src || fallbackSrc);
+  }, [src, fallbackSrc]);
+
+  return (
+    <img
+      src={imgSrc}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      onError={() => {
+        if (imgSrc !== fallbackSrc) setImgSrc(fallbackSrc);
+      }}
+    />
+  );
+}
 
 // Today's date as YYYY-MM-DD in the user's local timezone
 function today() {
@@ -105,6 +131,7 @@ export default function DailyMeal() {
     setMeals(updatedMeals);
     try {
       localStorage.setItem(STORAGE_KEY_PREFIX + selectedDate, JSON.stringify(updatedMeals));
+      window.dispatchEvent(new Event("daily-meal-updated"));
     } catch {
       /* ignore */
     }
@@ -249,6 +276,9 @@ export default function DailyMeal() {
       unit: selectedFoodObj.unit,
       calories: calculated.calories,
       protein: calculated.protein,
+      image: selectedFoodObj.image,
+      fallbackEmoji: selectedFoodObj.fallbackEmoji,
+      fallbackBg: selectedFoodObj.fallbackBg,
     };
 
     const targetList = meals[targetMealId] || [];
@@ -576,13 +606,18 @@ export default function DailyMeal() {
           {/* Live Protein & Calorie Preview & Add Button */}
           <div className="dm-preview-box">
             <div className="dm-preview-info" style={{ flexWrap: "wrap" }}>
+              <FoodImage
+                src={selectedFoodObj.image}
+                alt={selectedFoodObj.name}
+                emoji={selectedFoodObj.fallbackEmoji}
+                bg={selectedFoodObj.fallbackBg}
+                className="dm-preview-thumb"
+              />
               <span className="dm-preview-label">
-                Calculated for {amountInput || 0} {selectedFoodObj.unit}:
+                {selectedFoodObj.name} ({amountInput || 0} {selectedFoodObj.unit}):
               </span>
-              <span className="dm-preview-cals">{livePreview.calories} kcal</span>
-              <span className="dm-macro-pill protein" style={{ marginLeft: "6px" }}>
-                Protein: {livePreview.protein} gm
-              </span>
+              <span className="dm-macro-pill protein">{livePreview.protein}g P</span>
+              <span className="dm-macro-pill calories">{livePreview.calories} kcal</span>
             </div>
 
             <button type="submit" className="dm-btn" disabled={filteredCatalog.length === 0}>
@@ -611,16 +646,16 @@ export default function DailyMeal() {
             const stats = mealCalculations.perMeal[slot.id] || { calories: 0, protein: 0 };
 
             return (
-              <div key={slot.id} className="dm-meal-card">
+              <article key={slot.id} className="dm-meal-card">
                 {/* Meal Header */}
                 <div className="dm-meal-head">
                   <div className="dm-meal-title-wrap">
                     <h3 className="dm-meal-title">{slot.name}</h3>
-                    <span className="dm-meal-time">• {slot.timeLabel}</span>
+                    <span className="dm-meal-time">{slot.timeLabel}</span>
                   </div>
-                  <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-                    <span className="dm-macro-pill protein">{stats.protein}g protein</span>
-                    <span className="dm-meal-cals-badge">{stats.calories} kcal</span>
+                  <div className="dm-meal-subtotal-badges">
+                    <span className="dm-macro-pill protein">{stats.protein}g P</span>
+                    <span className="dm-macro-pill calories">{stats.calories} kcal</span>
                   </div>
                 </div>
 
@@ -631,28 +666,44 @@ export default function DailyMeal() {
                       No foods logged for {slot.name} yet.
                     </div>
                   ) : (
-                    items.map((item) => (
-                      <div key={item.id} className="dm-item-row">
-                        <div className="dm-item-info">
-                          <span className="dm-item-name">{item.name}</span>
-                          <span className="dm-item-meta">
-                            {item.amount} {item.unit} • Protein: <strong>{item.protein} gm</strong>
-                          </span>
-                        </div>
+                    items.map((item) => {
+                      const media = item.image
+                        ? item
+                        : getFoodMedia(item.foodId, item.name);
 
-                        <div className="dm-item-cals-group">
-                          <span className="dm-item-cals">{item.calories} kcal</span>
-                          <button
-                            type="button"
-                            className="dm-item-del-btn"
-                            onClick={() => handleDeleteItem(slot.id, item.id)}
-                            title="Remove food item"
-                          >
-                            ×
-                          </button>
+                      return (
+                        <div key={item.id} className="dm-item-row">
+                          <div className="dm-item-left">
+                            <FoodImage
+                              src={media.image}
+                              alt={item.name}
+                              emoji={media.fallbackEmoji}
+                              bg={media.fallbackBg}
+                              className="dm-item-thumb"
+                            />
+                            <div className="dm-item-info">
+                              <span className="dm-item-name">{item.name}</span>
+                              <span className="dm-item-meta">
+                                {item.amount} {item.unit}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="dm-item-cals-group">
+                            <span className="dm-macro-pill protein">{item.protein}g P</span>
+                            <span className="dm-macro-pill calories">{item.calories} kcal</span>
+                            <button
+                              type="button"
+                              className="dm-item-del-btn"
+                              onClick={() => handleDeleteItem(slot.id, item.id)}
+                              title="Remove food item"
+                            >
+                              ×
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
@@ -685,7 +736,7 @@ export default function DailyMeal() {
                     </button>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
