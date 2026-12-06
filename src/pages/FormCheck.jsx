@@ -40,18 +40,21 @@ export default function FormCheck() {
             byName.set(key, ex);
           }
         }
-        const categoryRank = (ex) => {
-          const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
-          if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return 2; // Gym
-          if (ex.location === "home" || eq.includes("dumbbell")) return 1; // Home
-          return 0; // Bodyweight
+        const isHighAccuracy = (ex) => {
+          const id = (ex.id || "").toLowerCase();
+          return (
+            id.includes("push-up") ||
+            id.includes("squat") ||
+            id.includes("plank") ||
+            id.includes("deadlift") ||
+            id.includes("glute-bridge") ||
+            id.includes("bench-press") ||
+            id.includes("floor-press")
+          );
         };
-        const deduped = [...byName.values()].sort((a, b) => {
-          const ra = categoryRank(a);
-          const rb = categoryRank(b);
-          if (ra !== rb) return ra - rb;
-          return (a.name || "").localeCompare(b.name || "");
-        });
+        const deduped = [...byName.values()]
+          .filter(isHighAccuracy)
+          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
         setExercises(deduped);
         if (deduped[0]) setExerciseId(deduped[0].id);
       })
@@ -134,7 +137,7 @@ export default function FormCheck() {
 
   return (
     <div>
-      <h1>Form check</h1>
+      <h1>Form Coach</h1>
       <p className="muted">Upload one photo of yourself doing an exercise. We check your posture and point out what to fix.</p>
 
       {USE_MOCK ? (
@@ -153,27 +156,11 @@ export default function FormCheck() {
           </div>
 
           <form className="card" onSubmit={onSubmit} noValidate>
-            <label>Exercise
+            <label>Exercise (High Accuracy)
               <select value={exerciseId} onChange={onExerciseChange}>
-                {(() => {
-                  const getCat = (ex) => {
-                    const eq = Array.isArray(ex.equipment) ? ex.equipment : [];
-                    if (eq.includes("gym_machines") || eq.includes("barbell") || ex.location === "gym") return "Gym";
-                    if (ex.location === "home" || eq.includes("dumbbell")) return "Home";
-                    return "Bodyweight";
-                  };
-                  return ["Bodyweight", "Home", "Gym"].map((group) => {
-                    const items = exercises.filter((ex) => getCat(ex) === group);
-                    if (items.length === 0) return null;
-                    return (
-                      <optgroup key={group} label={group}>
-                        {items.map((x) => (
-                          <option key={x.id} value={x.id}>{x.name}</option>
-                        ))}
-                      </optgroup>
-                    );
-                  });
-                })()}
+                {exercises.map((x) => (
+                  <option key={x.id} value={x.id}>{x.name}</option>
+                ))}
               </select>
             </label>
             <label>Photo (JPG or PNG, up to {PHOTO_MAX_MB} MB)

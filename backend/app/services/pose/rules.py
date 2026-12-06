@@ -99,7 +99,8 @@ def evaluate_pose(
     skipped: list[dict[str, str]] = []
 
     checks = ex_cfg.get("checks", [])
-    total_penalty = 0
+    total_diff = 0.0
+    closeness_scores = []
     for check in checks:
         joint_names = check["joints"]
         body_part = check["body_part"]
@@ -119,16 +120,18 @@ def evaluate_pose(
         messages = check["messages"]
         if angle < low_bound:
             status = "low"
-            diff = low_bound - angle
-            total_penalty += min(75, max(10, round(diff * 1.4)))
+            total_diff += (low_bound - angle)
             issues.append({"body_part": body_part, "message": messages["low"]})
         elif angle > high_bound:
             status = "high"
-            diff = angle - high_bound
-            total_penalty += min(75, max(10, round(diff * 1.4)))
+            total_diff += (angle - high_bound)
             issues.append({"body_part": body_part, "message": messages["high"]})
         else:
             status = "ok"
+            mid = (low_bound + high_bound) / 2.0
+            half_width = max(1.0, (high_bound - low_bound) / 2.0)
+            closeness = max(0.0, 1.0 - abs(angle - mid) / half_width)
+            closeness_scores.append(closeness)
             good_points.append(messages["ok"])
 
         measurements.append(
@@ -147,7 +150,15 @@ def evaluate_pose(
             "Could not see enough of your body to check your form. Try a clearer, full-body side photo."
         )
 
-    score = max(0, min(100, 100 - total_penalty))
+    if issues:
+        score = max(15, min(48, 48 - round(total_diff * 0.6)))
+    elif closeness_scores:
+        avg_closeness = sum(closeness_scores) / len(closeness_scores)
+        score = max(80, min(99, round(80 + 19 * avg_closeness)))
+        if skipped:
+            score = min(score, 65)
+    else:
+        score = 45
     return {
         "exercise_id": exercise_id,
         "exercise_name": resolved_name,

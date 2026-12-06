@@ -214,6 +214,35 @@ function PostureIllustration({ type }) {
     );
   }
 
+  if (type === "chest_press") {
+    return (
+      <div className="posture-diagram-grid">
+        <div className="posture-card mistake">
+          <div className="posture-tag tag-mistake">⚠️ Common Mistake</div>
+          <svg viewBox="0 0 240 100" className="posture-svg" aria-label="Shallow push-up or press">
+            <line x1="10" y1="85" x2="230" y2="85" stroke="#cbd5e1" strokeWidth="3" strokeDasharray="4 4" />
+            <circle cx="48" cy="34" r="8" fill="#94a3b8" />
+            <line x1="62" y1="40" x2="195" y2="85" stroke="#64748b" strokeWidth="5" strokeLinecap="round" />
+            <line x1="65" y1="42" x2="65" y2="85" stroke="#ef4444" strokeWidth="4" strokeLinecap="round" />
+            <text x="135" y="34" fill="#dc2626" fontSize="10" fontWeight="700">Too High (Half Rep)</text>
+          </svg>
+          <div className="posture-caption">Arms not bent deep enough</div>
+        </div>
+        <div className="posture-card target">
+          <div className="posture-tag tag-target">✓ Target Form</div>
+          <svg viewBox="0 0 240 100" className="posture-svg" aria-label="Full depth push-up or press">
+            <line x1="10" y1="85" x2="230" y2="85" stroke="#cbd5e1" strokeWidth="3" strokeDasharray="4 4" />
+            <circle cx="44" cy="60" r="8" fill="#10b981" />
+            <line x1="58" y1="64" x2="195" y2="85" stroke="#10b981" strokeWidth="5" strokeLinecap="round" />
+            <polyline points="62,64 50,74 62,85" fill="none" stroke="#059669" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+            <text x="135" y="42" fill="#047857" fontSize="10" fontWeight="700">Chest Near Floor</text>
+          </svg>
+          <div className="posture-caption">Full depth, 45° elbow tuck</div>
+        </div>
+      </div>
+    );
+  }
+
   // Default / Upper Body / Press / Curl Alignment
   return (
     <div className="posture-diagram-grid">

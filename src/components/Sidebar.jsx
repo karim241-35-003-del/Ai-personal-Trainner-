@@ -151,7 +151,7 @@ export default function Sidebar({ isDesktopOpen, isMobileOpen, onCloseMobile }) 
                 className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
                 <span className="sidebar-icon"><NavIcon name="exercises" /></span>
-                <span>Form Check</span>
+                <span>Form Coach</span>
               </NavLink>
 
               <NavLink

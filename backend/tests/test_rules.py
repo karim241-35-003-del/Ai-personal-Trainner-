@@ -23,7 +23,7 @@ def test_in_range_scores_100_with_good_point():
     set_lm(lms, 27, 1.0, 0.0, 0.0, 0.95)
 
     res = evaluate_pose(lms, "bodyweight-squat", "Bodyweight squat")
-    assert res["score"] == 100
+    assert 80 <= res["score"] <= 99
     assert len(res["good_points"]) == 1
     assert res["issues"] == []
     assert res["skipped"] == []
@@ -39,7 +39,7 @@ def test_low_angle_records_issue_and_deducts_score():
     set_lm(lms, 27, 1.0, 0.0, 0.0, 0.9)
 
     res = evaluate_pose(lms, "bodyweight-squat", "Bodyweight squat")
-    assert res["score"] == 65
+    assert res["score"] < 50
     assert len(res["issues"]) == 1
     assert res["issues"][0]["body_part"] == "Knees"
     assert res["measurements"][0]["status"] == "low"
@@ -53,7 +53,7 @@ def test_high_angle_records_issue_and_deducts_score():
     set_lm(lms, 28, 0.0, -1.0, 0.0, 0.92)
 
     res = evaluate_pose(lms, "bodyweight-squat", "Bodyweight squat")
-    assert res["score"] == 25
+    assert res["score"] < 50
     assert len(res["issues"]) == 1
     assert res["measurements"][0]["status"] == "high"
     assert res["measurements"][0]["side"] == "right"
@@ -69,7 +69,7 @@ def test_skipped_joint_when_visibility_below_threshold():
     set_lm(lms, 27, 2.0, 1.0, 0.0, 0.2)
 
     res = evaluate_pose(lms, "push-up", "Push-up")
-    assert res["score"] == 100
+    assert res["score"] <= 65
     assert len(res["good_points"]) == 1
     assert len(res["skipped"]) == 1
     assert res["skipped"][0]["body_part"] == "Hips & back"
