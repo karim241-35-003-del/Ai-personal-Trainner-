@@ -163,6 +163,38 @@ export default function FormCheck() {
                 ))}
               </select>
             </label>
+
+            {(() => {
+              const selectedEx = exercises.find((x) => x.id === exerciseId);
+              if (!selectedEx) return null;
+              const demoVideo = selectedEx.videoUrl || selectedEx.video;
+              return (
+                <div className="ideal-demo-box" style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 10, padding: 12, marginBottom: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                    <strong style={{ color: "#1e3a8a", fontSize: 14 }}>Ideal Photo Demo: {selectedEx.name}</strong>
+                    <span className="muted" style={{ fontSize: 12 }}>Match this side-profile angle</span>
+                  </div>
+                  {demoVideo && (
+                    <video
+                      key={demoVideo}
+                      src={demoVideo}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      style={{ width: "100%", maxHeight: 200, borderRadius: 8, background: "#0f172a", display: "block", marginBottom: 8 }}
+                    />
+                  )}
+                  {selectedEx.form_cues?.length > 0 && (
+                    <ul className="tips" style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+                      {selectedEx.form_cues.slice(0, 3).map((cue, idx) => (
+                        <li key={idx}>{cue}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })()}
             <label>Photo (JPG or PNG, up to {PHOTO_MAX_MB} MB)
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" onChange={onFile} />
             </label>

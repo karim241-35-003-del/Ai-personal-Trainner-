@@ -11,8 +11,15 @@
         {
           "id": "elbow_bottom",
           "body_part": "Elbows",
-          "joints": ["shoulder", "elbow", "wrist"],
-          "range": [60, 105],
+          "joints": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "range": [
+            60,
+            105
+          ],
           "messages": {
             "ok": "Good elbow bend at the bottom of the push-up.",
             "low": "Elbows are bent very tightly. Lower until your chest is just above the floor without collapsing.",
@@ -22,8 +29,15 @@
         {
           "id": "body_line",
           "body_part": "Hips & back",
-          "joints": ["shoulder", "hip", "ankle"],
-          "range": [165, 180],
+          "joints": [
+            "shoulder",
+            "hip",
+            "ankle"
+          ],
+          "range": [
+            165,
+            180
+          ],
           "messages": {
             "ok": "Body stays in a straight line from shoulders to ankles.",
             "low": "Hips are sagging or piking. Brace your core and squeeze your glutes to keep a straight line.",
@@ -38,8 +52,15 @@
         {
           "id": "knee_bottom",
           "body_part": "Knees",
-          "joints": ["hip", "knee", "ankle"],
-          "range": [70, 115],
+          "joints": [
+            "hip",
+            "knee",
+            "ankle"
+          ],
+          "range": [
+            70,
+            115
+          ],
           "messages": {
             "ok": "Good knee depth at the bottom of the squat.",
             "low": "Very deep knee bend. Keep your heels flat and stay in control at the bottom.",
@@ -54,12 +75,60 @@
         {
           "id": "body_line",
           "body_part": "Hips & back",
-          "joints": ["shoulder", "hip", "ankle"],
-          "range": [165, 180],
+          "joints": [
+            "shoulder",
+            "hip",
+            "ankle"
+          ],
+          "range": [
+            165,
+            180
+          ],
           "messages": {
             "ok": "Body forms a straight line from shoulders to ankles.",
             "low": "Hips are sagging or raised too high. Brace your stomach and align shoulders, hips, and ankles.",
             "high": "Hips are out of alignment. Keep your body in one straight line."
+          }
+        }
+      ]
+    },
+    "bench-press": {
+      "name": "Barbell bench press",
+      "checks": [
+        {
+          "id": "elbow_press",
+          "body_part": "Elbows & Chest Depth",
+          "joints": [
+            "shoulder",
+            "elbow",
+            "wrist"
+          ],
+          "range": [
+            65,
+            175
+          ],
+          "messages": {
+            "low": "Elbows are tucked too tightly; keep forearms vertical over the bar.",
+            "high": "Control the lockout without hyperextending your elbows.",
+            "ok": "Good elbow path and pressing range."
+          }
+        },
+        {
+          "id": "bench_hip_arch",
+          "body_part": "Hips & Bench Position",
+          "joints": [
+            "shoulder",
+            "hip",
+            "knee"
+          ],
+          "range": [
+            110,
+            160
+          ],
+          "messages": {
+            "low": "Hips are lifted too high off the bench; keep glutes planted.",
+            "high": "Plant your feet firmly on the floor for stable leg drive.",
+            "ok": "Good bench posture with glutes and feet planted."
           }
         }
       ]
