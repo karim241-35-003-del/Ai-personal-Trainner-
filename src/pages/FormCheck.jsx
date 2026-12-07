@@ -167,31 +167,67 @@ export default function FormCheck() {
             {(() => {
               const selectedEx = exercises.find((x) => x.id === exerciseId);
               if (!selectedEx) return null;
-              const demoVideo = selectedEx.videoUrl || selectedEx.video;
+              const id = (selectedEx.id || "").toLowerCase();
+              const isBench = id.includes("bench-press") || id.includes("floor-press");
+              const isSquat = id.includes("squat");
+              const isDeadlift = id.includes("deadlift");
+              const isBridge = id.includes("glute-bridge");
+              const isPlank = id.includes("plank");
               return (
-                <div className="ideal-demo-box" style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 10, padding: 12, marginBottom: 14 }}>
+                <div className="ideal-demo-box" style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 10, padding: 12, marginBottom: 14 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                    <strong style={{ color: "#1e3a8a", fontSize: 14 }}>Ideal Photo Demo: {selectedEx.name}</strong>
-                    <span className="muted" style={{ fontSize: 12 }}>Match this side-profile angle</span>
+                    <strong style={{ color: "#4ade80", fontSize: 13.5 }}>Ideal Photo Angle: {selectedEx.name}</strong>
+                    <span style={{ color: "#94a3b8", fontSize: 12 }}>Side-profile view</span>
                   </div>
-                  {demoVideo && (
-                    <video
-                      key={demoVideo}
-                      src={demoVideo}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      style={{ width: "100%", maxHeight: 200, borderRadius: 8, background: "#0f172a", display: "block", marginBottom: 8 }}
-                    />
-                  )}
-                  {selectedEx.form_cues?.length > 0 && (
-                    <ul className="tips" style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
-                      {selectedEx.form_cues.slice(0, 3).map((cue, idx) => (
-                        <li key={idx}>{cue}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <svg viewBox="0 0 280 130" style={{ width: "100%", maxHeight: 160, display: "block" }} role="img" aria-label={`Ideal posture diagram for ${selectedEx.name}`}>
+                    <line x1="16" y1="112" x2="264" y2="112" stroke="#334155" strokeWidth="2" strokeDasharray="4 4" />
+                    {isBench ? (
+                      <g>
+                        <rect x="65" y="76" width="120" height="8" rx="3" fill="#475569" />
+                        <circle cx="72" cy="64" r="8" fill="#22c55e" />
+                        <line x1="80" y1="68" x2="170" y2="70" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="170" y1="70" x2="188" y2="110" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="94" y1="68" x2="94" y2="34" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                        <circle cx="94" cy="34" r="9" fill="none" stroke="#94a3b8" strokeWidth="3" />
+                      </g>
+                    ) : isSquat ? (
+                      <g>
+                        <circle cx="145" cy="24" r="8" fill="#22c55e" />
+                        <line x1="142" y1="32" x2="112" y2="72" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="112" y1="72" x2="154" y2="76" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="154" y1="76" x2="144" y2="110" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="142" y1="40" x2="174" y2="48" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                      </g>
+                    ) : isDeadlift ? (
+                      <g>
+                        <circle cx="176" cy="40" r="8" fill="#22c55e" />
+                        <line x1="168" y1="44" x2="116" y2="66" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="116" y1="66" x2="132" y2="110" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="160" y1="48" x2="154" y2="92" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                        <circle cx="154" cy="96" r="10" fill="none" stroke="#94a3b8" strokeWidth="3" />
+                      </g>
+                    ) : isBridge ? (
+                      <g>
+                        <circle cx="64" cy="100" r="8" fill="#22c55e" />
+                        <line x1="72" y1="100" x2="144" y2="68" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="144" y1="68" x2="196" y2="110" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                      </g>
+                    ) : isPlank ? (
+                      <g>
+                        <circle cx="210" cy="64" r="8" fill="#22c55e" />
+                        <line x1="202" y1="68" x2="64" y2="108" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="192" y1="72" x2="192" y2="110" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                      </g>
+                    ) : (
+                      <g>
+                        {/* Push-up side profile */}
+                        <circle cx="212" cy="74" r="8" fill="#22c55e" />
+                        <line x1="202" y1="78" x2="62" y2="108" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" />
+                        <line x1="192" y1="80" x2="180" y2="96" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                        <line x1="180" y1="96" x2="196" y2="110" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" />
+                      </g>
+                    )}
+                  </svg>
                 </div>
               );
             })()}
