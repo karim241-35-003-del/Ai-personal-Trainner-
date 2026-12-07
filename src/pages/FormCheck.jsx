@@ -40,18 +40,18 @@ export default function FormCheck() {
             byName.set(key, ex);
           }
         }
-        const isHighAccuracy = (ex) => {
-          const id = (ex.id || "").toLowerCase();
-          return (
-            id.includes("push-up") ||
-            id.includes("squat") ||
-            id.includes("plank") ||
-            id.includes("deadlift") ||
-            id.includes("glute-bridge") ||
-            id.includes("bench-press") ||
-            id.includes("floor-press")
-          );
-        };
+        const WORKOUT_RESOURCE_IDS = new Set([
+          "bench-press",
+          "barbell-deadlift",
+          "barbell-squat",
+          "bodyweight-squat",
+          "goblet-squat",
+          "glute-bridge",
+          "plank",
+          "push-up",
+          "v-squat",
+        ]);
+        const isHighAccuracy = (ex) => WORKOUT_RESOURCE_IDS.has((ex.id || "").toLowerCase());
         const deduped = [...byName.values()]
           .filter(isHighAccuracy)
           .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
