@@ -101,6 +101,23 @@ def evaluate_pose(
     checks = ex_cfg.get("checks", [])
     total_diff = 0.0
     closeness_scores = []
+
+    # Orientation check: prevent horizontal exercises (push-up/plank) from passing upright exercises (curl/squat) and vice versa
+    ex_key = (exercise_id or "").lower()
+    is_horizontal_ex = any(k in ex_key for k in ("push-up", "push_up", "plank", "glute-bridge", "floor-press", "bench-press"))
+    is_upright_ex = any(k in ex_key for k in ("curl", "squat", "deadlift", "shoulder-press", "side-raise", "lateral-raise", "calf-raise"))
+    if (is_horizontal_ex or is_upright_ex) and len(world_landmarks) > 28:
+        sh = world_landmarks[11] if _landmark_visibility(world_landmarks[11]) >= _landmark_visibility(world_landmarks[12]) else world_landmarks[12]
+        ak = world_landmarks[27] if _landmark_visibility(world_landmarks[27]) >= _landmark_visibility(world_landmarks[28]) else world_landmarks[28]
+        if _landmark_visibility(sh) >= 0.4 and _landmark_visibility(ak) >= 0.4:
+            dy = abs(float(sh.y) - float(ak.y))
+            dx = abs(float(sh.x) - float(ak.x))
+            if is_upright_ex and dx > dy * 1.35:
+                issues.append({"body_part": "Body Orientation", "message": "Wrong exercise posture: expected an upright/standing position, but your body is horizontal."})
+                total_diff += 60.0
+            elif is_horizontal_ex and dy > dx * 1.35:
+                issues.append({"body_part": "Body Orientation", "message": "Wrong exercise posture: expected a horizontal/floor position, but your body is upright."})
+                total_diff += 60.0
     for check in checks:
         joint_names = check["joints"]
         body_part = check["body_part"]
