@@ -41,6 +41,7 @@ export default function FormCheck() {
           }
         }
         const isHighAccuracy = (ex) => {
+          if (!ex.routine_type && !ex.videoUrl && !ex.video) return false;
           const id = (ex.id || "").toLowerCase();
           return (
             id.includes("push-up") ||
